@@ -101,7 +101,7 @@ window.RULES = {
     ] },
     { name: 'Combat pots', color: '#e58080', rows: [
       ['Frenzy Potion', [1251940], /Frenzy Potion$/], ['Spellblasting Potion', [1251932, 1251931], /Spellblasting Potion$/],
-      ['Rage Potion', [17528], /^(Mighty |Great )?Rage( Potion)?$/],
+      ['Mighty Rage Potion', [17528], /^(Mighty |Great )?Rage( Potion)?$/],
       ['Bane pots', [11406, 1252559], /^Potion of .*(Slaying|Purging)$/, { side: 1 }],
       ['Stoneshield', [17540, 4941], /Stoneshield/], ['Limited Invulnerability', [3169], null],
       ['Living / Free Action', [6615, 24364], null], ['Restorative Potion', [11359], null], ['Swiftness Potion', [2379], null],
@@ -219,7 +219,7 @@ window.RULES = {
   short: {
     'Goblin Sapper Charge': 'Sapper', 'Dense Dynamite': 'Dense', 'Other bombs and dynamite': 'Other bombs', 'Stratholme Holy Water': 'Holy Water', 'Oil of Immolation': 'Immo. Oil',
     'Prot pots': 'Prot Pots', 'Magic Resistance': 'Magic Resist',
-    'Frenzy Potion': 'Frenzy', 'Spellblasting Potion': 'Spell Blast', 'Rage Potion': 'MRP', 'Bane pots': 'Bane', 'Stoneshield': 'Stone Shield', 'Limited Invulnerability': 'LIP',
+    'Frenzy Potion': 'Frenzy', 'Spellblasting Potion': 'Spell Blast', 'Mighty Rage Potion': 'MRP', 'Bane pots': 'Bane', 'Stoneshield': 'Stone Shield', 'Limited Invulnerability': 'LIP',
     'Living / Free Action': 'Free Action', 'Restorative Potion': 'Restor\u00ADative', 'Swiftness Potion': 'Swift\u00ADness',
     'Mana Potion': 'Mana', 'Healing Potion': 'Healing', 'Rejuvenation Potion': 'Rejuv', 'Demonic / Dark Rune': 'Rune', 'Healthstone': 'Health Stone', 'Mana gem': 'Mana Gem',
     'Whipper Root Tuber': 'Whipper Root', "Night Dragon's Breath": 'Night Dragon', 'Dreamless Sleep': 'Dream\u00ADless',
@@ -239,7 +239,7 @@ window.RULES = {
     "Magic Resistance": 'inv_potion_120',
     "Frenzy Potion": 'inv_potione_6',
     "Spellblasting Potion": 'inv_potione_4',
-    "Rage Potion": 'inv_potion_41',
+    "Mighty Rage Potion": 'inv_potion_41',
     "Bane pots": 'inv_alchemy_80_potion02yellow',
     "Stoneshield": 'inv_potion_69',
     "Limited Invulnerability": 'inv_potion_62',

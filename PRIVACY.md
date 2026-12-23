@@ -1,6 +1,6 @@
 # Privacy
 
-Forever Slackers has no server, no accounts, no advertising and no tracking.
+Slack Check has no server, no accounts, no advertising and no tracking.
 
 **Kept in your browser only**
 - The key WarcraftLogs gives when you sign in. It can read logs, private ones you have access to included. The page forgets it after 30 days, and "Sign out" deletes it at once.
@@ -14,4 +14,4 @@ Forever Slackers has no server, no accounts, no advertising and no tracking.
 
 Like any website you visit, they can see your IP address. Each has its own privacy policy.
 
-You can also remove Forever Slackers in the settings of your WarcraftLogs account.
+You can also remove Slack Check in the settings of your WarcraftLogs account.

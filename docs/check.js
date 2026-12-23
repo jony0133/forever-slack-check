@@ -18,6 +18,7 @@ function player(p, fights) {
     pull: byId(p.pull, (x, f) => !known(f) || !sets[x[0]] ? undefined : [id(x[0]), id(x[1]), id(x[2]), list(x[3], MAX.list, id), ...(x[4] ? [list(x[4], MAX.list, id)] : [])]),
     uses: list(p.uses, MAX.uses, u => known(u[1]) ? [id(u[0]), u[1], num(u[2]), u[3] ? 1 : 0, num(u[4]), num(u[5]), ...(u.length > 6 ? [u[6] === null ? null : num(u[6])] : [])] : 0).filter(Boolean) };
   if (p.flask) out.flask = list(p.flask, MAX.list, x => [id(x[0]), num(x[1]), num(x[2])]);
+  if (p.quiet) out.quiet = list(p.quiet, MAX.list, x => known(x[1]) ? [id(x[0]), x[1]] : 0).filter(Boolean);
   if (p.blast) out.blast = list(p.blast, MAX.list, x => known(x[3]) ? [id(x[0]), num(x[1]), x[2] ? 1 : 0, x[3]] : 0).filter(Boolean);
   return out;
 }

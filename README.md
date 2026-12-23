@@ -1,12 +1,12 @@
-# Forever Slackers (^^)
+# Slack Check (^^)
 
 Did bro even flask..?
 
-Forever Slackers checks a World of Warcraft raid from its [WarcraftLogs](https://www.warcraftlogs.com) report. One tab lists every raider with missing or weaker enchants, the other counts potions, elixirs, flasks and engineering items. It is made for WoW Forever.
+Slack Check checks enchants and consumables for WoW Forever (World of Warcraft) raids, from the raid's [WarcraftLogs](https://www.warcraftlogs.com) report. One tab lists every raider with missing or weaker enchants, the other counts potions, elixirs, flasks and engineering items.
 
 ## Use it
 
-1. Open the page and paste a log link.
+1. Open the page and paste a log link, or a guild link to import all raids of that guild since a date.
 2. Sign in on WarcraftLogs. Your own browser reads the log, there is no server in between.
 3. Send the address of the opened raid to others. Whoever opens it signs in and reads the same log.
 

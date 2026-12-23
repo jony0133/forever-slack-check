@@ -49,11 +49,12 @@ async function query(text, variables = {}, wait = () => {}, signal) {
 // Raids read before stay in this browser, without their pictures. The oldest make room when it is full.
 const kept = {}, pics = {};
 const ready = checked.then(({ clean }) => { for (const [c, x] of Object.entries(get(L) || {})) try { if (clean(x.r).code === c) kept[c] = { at: +x.at || 0, r: clean(x.r) }; } catch {} });
-async function keep(raid) {
+async function keep(raid, room) {
   await ready; const r = (await checked).clean(raid); Object.assign(pics, raid.icons); kept[r.code] = { at: Date.now(), r };
+  if (room && !put(L, kept)) { delete kept[r.code]; put(L, kept); throw Error('full'); }
   while (!put(L, kept)) { const o = Object.keys(kept).filter(c => c !== r.code).sort((a, b) => kept[a].at - kept[b].at)[0]; if (!o) break; delete kept[o]; }
 }
-const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
+const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', old: !r.players[0].quiet && !!token(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
 
 window.WEB = {
   back, signIn, home: HOME, client, fixed: !!window.WEB_CLIENT, signedIn: () => !!token(),
@@ -69,11 +70,11 @@ window.WEB = {
     if (u.startsWith('api/logs?')) { if (!token()) throw out; return (await code).listLogs(query, new URLSearchParams(u.slice(9)).get('text').slice(0, 300)); }
     throw Error('Not found');
   },
-  async read(c, signal, say) {
+  async read(c, signal, say, room) {
     if (!isCode(c)) throw Error('That is not a log.'); if (!token()) throw out;
     const q = (t, v, w) => query(t, v, w, signal), m = await code;
     const [raid, by] = await Promise.all([m.readLog(q, c, say, () => signal.aborted), q('query($code: String) { reportData { report(code: $code) { owner { name } } } }', { code: c }).then(x => x.reportData.report?.owner?.name || '').catch(() => '')]);
-    if (!signal.aborted) await keep({ ...raid, by });
+    if (!signal.aborted) await keep({ ...raid, by }, room);
   },
   // Raids read before their raiders' pages were kept get them when the roster is opened.
   ids: async c => {

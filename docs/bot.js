@@ -4,13 +4,13 @@
 const $ = s => document.querySelector(s), LOCAL = BOT.local, FIELD = BOT.field, WEB = BOT.web, SAVED = BOT.saved, quest = BOT.quest;
 let hero3;
 const el = (c, h = '') => { const d = document.createElement('div'); d.className = c; d.innerHTML = h; return d; };
-document.body.classList.add('b3'); if (!SAVED) document.title = 'Forever Slackers';
+document.body.classList.add('b3'); if (!SAVED) document.title = 'Slack Check';
 
 // The emoji, (^^), with the proportions it has as typed text.
 const emoji = '<svg class="bot" viewBox="12 2 96 58" role="img" aria-label="(^^)"><g class="neon"><path d="M31 8C17 20 17 42 31 54M89 8C103 20 103 42 89 54"/><g class="look"><path class="eyes" d="M37 24 45.5 11.5 54 24M66 24 74.5 11.5 83 24"/></g></g></svg>';
 
 const win = $('.win'), tt = $('.tt'), h1 = tt.querySelector('h1'), sub = $('#sub'), act = tt.querySelector('.act'), tabs = $('.tabs'), port = $('#port');
-h1.innerHTML = 'Forever Slackers';
+h1.innerHTML = 'Slack Check';
 const X = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
 // The raid is the headline. Another one is picked with "Other imports", the same window as on the start page.
 const box = el('raids'), cards = el('cards'), sel = $('#raid'); box.append(cards, sel); sub.classList.add('sr'); tt.append(sub);
@@ -46,7 +46,9 @@ const title = tt.querySelector('div');
   new MutationObserver(() => level(true)).observe(body3, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', () => level(true)); addEventListener('raids', () => level(true)); document.fonts?.ready.then(() => level(true));
   const hero = el('hero'), find = $(FIELD ? '#find' : '#add') || el('none'), old = el('old'); hero3 = hero; body3.append(hero); const line = el('line3', 'did bro even flask..?'); const does = el('does3', 'Checks enchants and consumables for the whole raid'), peak = document.createElement('span'); peak.className = 'peak3'; peak.setAttribute('aria-hidden', 'true');
-  peak.innerHTML = [RULES.icons.enchants, RULES.icons.consumables].map(i => `<img src="${UI_ICONS[i]}" alt="">`).join(''); find.append(peak); hero.append(face, h1, line, find, does, old); body3.classList.add('start');
+  peak.innerHTML = [RULES.icons.enchants, RULES.icons.consumables].map(i => `<img src="${UI_ICONS[i]}" alt="">`).join(''); find.append(peak);
+  // The start page is one window: the name in its header, the link field below
+  const one = el('one3'), hd = el('hd3'), nm = document.createElement('div'), bd = el('bd3'), ft = el('ft3'); nm.append(h1, line); hd.append(face, nm); ft.append(does, old); bd.append(find, ft); one.append(hd, bd); hero.append(one); body3.classList.add('start');
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches, ease = 'cubic-bezier(.55,0,.15,1)';
   const show3 = (e, from, ms, delay) => !still && e.animate([from, {}], { duration: ms, delay, easing: ease, fill: 'backwards' });
   // Leaves the raid. It stays under previous imports.
@@ -60,8 +62,8 @@ const title = tt.querySelector('div');
   }
   function home() {
     if (body3.classList.contains('start')) return;
-    list3(); hero.append(face, h1, line, find, does, old, $('.by3')); body3.classList.add('start'); scrollTo(0, 0); show3(h1, { opacity: 0 }, 600, 120); show3(find, { opacity: 0, transform: 'translateY(16px)' }, 450, 200); if (FIELD) $('#q').value = '';
-    show3(does, { opacity: 0, transform: 'translateY(16px)' }, 450, 300); show3(old, { opacity: 0, transform: 'translateY(16px)' }, 450, 350); show3(line, { opacity: 0 }, 450, 350); WEB?.at(''); (FIELD ? $('#q') : find).focus({ preventScroll: true });
+    list3(); hero.append($('.by3')); body3.classList.add('start'); scrollTo(0, 0); show3(one, { opacity: 0 }, 420, 60); if (FIELD) $('#q').value = '';
+    WEB?.at(''); (FIELD ? $('#q') : find).focus({ preventScroll: true });
   }
   if (!SAVED) BOT.home = home;
   // A saved file has no start page. It opens on its raid.
@@ -93,18 +95,18 @@ const title = tt.querySelector('div');
     const all = await BOT.imports(), rows = every(all); let shown = '';
     quest('Previous imports', '<input type="text" class="sq3" placeholder="Raid, date, character or uploader" aria-label="Search previous imports" role="combobox" aria-expanded="true" aria-controls="sl3" autocomplete="off" spellcheck="false"><div class="sl3" id="sl3" role="listbox" aria-label="Previous imports"></div>');
     const q = $('#pop .sq3'), box3 = $('#pop .sl3'), bars = () => [...box3.querySelectorAll('.bar3')]; let hits = [], on3 = 0, keys = 0, opened = false;
-    // The roster hangs under the raider count and stays there, so its names can be clicked. It is read when a log is picked, so it is there at once.
-    const ro = el('ro4'); ro.popover = 'manual'; $('#pop').append(ro); let roT = 0, roOf = null, left = false;
+    // The roster shows while the raider count or the roster itself is pointed at, so its names can be clicked. It closes at once, without a delay. It is read when a log is picked, so it is there at once.
+    const ro = el('ro4'); ro.popover = 'manual'; $('#pop').append(ro); let roOf = null;
     const ros3 = b => { const c = b?.dataset.code; return c && (rosters[c] ||= BOT.roster(c).catch(() => { delete rosters[c]; return ''; })); };
-    const roOff = () => { clearTimeout(roT); roOf?.classList.remove('up'); roOf = null; if (ro.matches(':popover-open')) ro.hidePopover(); }, roLate = () => { clearTimeout(roT); roT = setTimeout(roOff, 260); };
+    const roOff = () => { roOf?.classList.remove('up'); roOf = null; if (ro.matches(':popover-open')) ro.hidePopover(); }, roLeave = e => { const to = e.relatedTarget; if (roOf && e.pointerType !== 'touch' && !ro.contains(to) && !roOf.contains(to)) roOff(); };
     async function roOn(p) {
-      clearTimeout(roT); if (roOf === p) return; roOff(); roOf = p; p.classList.add('up'); const b = p.closest('.bar3'), h = await ros3(b); if (roOf !== p || !h || !p.isConnected) return;
+      if (roOf === p) return; roOff(); roOf = p; p.classList.add('up'); const b = p.closest('.bar3'), h = await ros3(b); if (roOf !== p || !h || !p.isConnected) return;
       ro.innerHTML = h; ro.showPopover(); const at = p.getBoundingClientRect(), bar = b.getBoundingClientRect(), row = b.parentElement.getBoundingClientRect(), end = row.left - (innerWidth > 520 ? 24 : 14); // the bar may still be sliding
       const w = ro.offsetWidth, hh = ro.offsetHeight, x = end + at.left - bar.left + at.width / 2 - w / 2, below = at.bottom + 7;
       ro.style.left = Math.max(8, Math.min(innerWidth - 8 - w, x)) + 'px'; ro.style.top = (below + hh <= innerHeight - 8 ? below : at.top - 7 - hh >= 8 ? at.top - 7 - hh : Math.max(8, innerHeight - 8 - hh)) + 'px';
       if (!still) ro.animate([{ opacity: 0 }, { opacity: 1 }], 140);
     }
-    ro.onpointerenter = () => clearTimeout(roT); ro.onpointerleave = e => { if (e.pointerType !== 'touch') roLate(); };
+    ro.onpointerleave = roLeave;
     $('#pop').addEventListener('close', roOff, { once: true });
     // Right click on a log, or hold it with a finger: a menu with Delete. The Delete key opens it too, then Enter deletes.
     const mn = el('mn3', '<button type="button">Delete</button>'), mb3 = mn.firstChild; mn.popover = 'manual'; $('#pop').append(mn); let mnOf = null, eat = false, hold = 0;
@@ -139,9 +141,9 @@ const title = tt.querySelector('div');
     box3.oncontextmenu = e => { const b = e.target.closest('.im3')?.firstChild; clearTimeout(hold); if (!b) return; e.preventDefault(); if (mnOf !== b) mnOn(b, e.clientX, e.clientY); };
     box3.addEventListener('pointerdown', e => { clearTimeout(hold); const b = e.target.closest('.im3')?.firstChild; if (b && e.pointerType === 'touch') hold = setTimeout(() => { mnOn(b, e.clientX, e.clientY); eat = true; }, 550); });
     for (const t of ['pointerup', 'pointercancel']) box3.addEventListener(t, () => clearTimeout(hold));
-    box3.onpointermove = e => { if (e.pointerType !== 'touch') { const p = e.target.closest('.ppl'); if (p) { roOn(p); left = false; } else if (roOf && !left) { left = true; roLate(); } } const b = e.target.closest('.im3')?.firstChild; if (b && !mnOf && Date.now() - keys > 400) sel3(bars().indexOf(b)); };
+    box3.onpointermove = e => { if (e.pointerType !== 'touch') { const p = e.target.closest('.ppl'); if (p) roOn(p); else if (roOf) roOff(); } const b = e.target.closest('.im3')?.firstChild; if (b && !mnOf && Date.now() - keys > 400) sel3(bars().indexOf(b)); };
     box3.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
-    box3.onpointerleave = () => { if (roOf) roLate(); };
+    box3.onpointerleave = roLeave;
     box3.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (e.target.closest('.ppl')) { sel3(bars().indexOf(b)); return roOn(e.target.closest('.ppl')); } const d = $('#pop'), code = b.dataset.code; if (body3.classList.contains('start') || code !== sel.value) d.addEventListener('close', () => { asked = true; BOT.open(code); }, { once: true }); d.querySelector('.x').click(); };
   }
   const oth3 = document.createElement('button'); oth3.type = 'button'; oth3.className = 'btn oth3'; oth3.textContent = 'Other imports'; oth3.hidden = true; oth3.setAttribute('aria-haspopup', 'dialog'); oth3.onclick = saved3; if (!SAVED) act.prepend(oth3);
@@ -149,6 +151,7 @@ const title = tt.querySelector('div');
     const n = every(await BOT.imports()).length; oth3.hidden = n < 2;
     old.innerHTML = n ? `<button type="button" aria-haspopup="dialog"><span class="t3">${n === 1 ? 'Previous import' : `Previous ${n} imports`}</span><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg></button>` : '';
   }
+  BOT.past = saved3; BOT.count = list3;
   old.onclick = e => { if (e.target.closest('button')) saved3(); };
   addEventListener('opening', () => asked = true); addEventListener('submit', () => asked = true, true); addEventListener('paste', () => asked = true, true); addEventListener('input', () => asked = true, true); addEventListener('click', e => { if (e.target.closest?.('#pop,#hits')) asked = true; }, true);
   addEventListener('raids', () => { if (asked && body3.classList.contains('start')) settle(); asked = false; if (!SAVED) setTimeout(list3, 400); });
@@ -190,7 +193,7 @@ if (!BOT.music) { mw.classList.add('none'); document.body.classList.add('quiet')
   document.body.classList.toggle('don', !!donate);
   const by = el('by3', '<div class="who3"><button type="button" class="nm3" aria-describedby="dc3">by jony0133 <span class="em3">(^^)/</span></button><div class="dc3" id="dc3"><button type="button" aria-label="Copy the Discord name jony_0133"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#5865f2"/><path transform="translate(6.200 6.300) scale(1.150)" fill="#fff" d="M20.317 4.370a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.211.375-.445.865-.608 1.250-1.845-.276-3.680-.276-5.487 0-.164-.393-.406-.874-.618-1.250a.077.077 0 0 0-.079-.037 19.736 19.736 0 0 0-4.885 1.515.070.070 0 0 0-.032.028C.533 9.046-.319 13.580.099 18.058a.082.082 0 0 0 .031.056c2.053 1.508 4.041 2.423 5.993 3.029a.078.078 0 0 0 .084-.028c.462-.630.873-1.295 1.226-1.994a.076.076 0 0 0-.042-.106c-.653-.248-1.274-.550-1.872-.892a.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.011c3.928 1.793 8.180 1.793 12.061 0a.074.074 0 0 1 .079.010c.120.099.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.041.107c.360.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029c1.961-.607 3.950-1.522 6.002-3.029a.077.077 0 0 0 .031-.055c.500-5.177-.838-9.674-3.549-13.660a.061.061 0 0 0-.031-.029zM8.020 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.095 2.157 2.419 0 1.333-.956 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.095 2.157 2.419 0 1.333-.946 2.419-2.157 2.419z"/></svg><b>jony_0133</b><span role="status">Copy</span></button></div></div>' + (donate ? `<a class="dn3" href="${X(donate)}" target="_blank" rel="noopener noreferrer" title="Donate, opens in a new tab">Buy me a flask</a>` : '') + (WEB ? '<button title="Signed in with WarcraftLogs" type="button" class="so3"><img src="https://assets.rpglogs.com/img/warcraft/favicon.png" alt="" width="16" height="16">Sign out</button>' : '') + '<button type="button" class="tm3" aria-haspopup="dialog">Terms</button>');
   if (WEB) { const so = by.querySelector('.so3'), see = () => so.hidden = !WEB.signedIn(); see(); WEB.back.then(see); addEventListener('raids', see); so.onclick = () => { WEB.signOut(); see(); }; }
-  by.append(mw); hero3.append(by);
+  by.prepend(mw); hero3.append(by);
   if (SAVED) BOT.settle();
   const cp = by.querySelector('.dc3 button'), cs = cp.querySelector('span'); let ct = 0;
   const copyTag = async () => {
@@ -199,16 +202,16 @@ if (!BOT.music) { mw.classList.add('none'); document.body.classList.add('quiet')
     cs.textContent = ok ? 'Copied' : 'Press Ctrl+C'; cp.classList.toggle('ok', ok); clearTimeout(ct); ct = setTimeout(() => { cs.textContent = 'Copy'; cp.classList.remove('ok'); }, 1600);
   };
   cp.onclick = copyTag; by.querySelector('.nm3').onclick = copyTag;
-  by.querySelector('.tm3').onclick = () => quest('Terms of use', `<div class="tos"><p>Forever Slackers is a free fan project made by jony0133. It reads a public raid log and shows who used consumables and enchants. By using it you accept the terms below. If you do not accept them, do not use it.${donate ? ' Donations are voluntary. They go to jony0133, not to Blizzard or WarcraftLogs, and they do not buy or unlock anything.' : ''}</p>
-  <h3>1. Not affiliated with Blizzard</h3><p>Forever Slackers is not made, endorsed, sponsored or approved by Blizzard Entertainment, Inc. or Microsoft, and is not connected to them in any way. World of Warcraft, Warcraft and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and other countries. Game names, item names, icons and boss pictures belong to Blizzard Entertainment and are used only to identify what the log contains.</p>
-  <h3>2. Not affiliated with anyone else either</h3><p>Forever Slackers is not affiliated with or endorsed by WarcraftLogs, RPGLogs, Archon, Wowhead or Discord. All other names and trademarks belong to their owners.</p>
-  <h3>3. Where the data comes from</h3><p>Raid data comes from WarcraftLogs${WEB ? ', through its official API and with your own WarcraftLogs sign-in' : LOCAL ? ', through its official API' : ', read from the report page in the browser of whoever scanned the log'}, and some item names come from Wowhead. Your use of their data is also covered by their own terms. Forever Slackers does not change logs, and it cannot make a private log public. If a log is deleted or made private on WarcraftLogs, a copy opened earlier can still be saved where it was opened.</p>
+  by.querySelector('.tm3').onclick = () => quest('Terms of use', `<div class="tos"><p>Slack Check is a free fan project made by jony0133. It reads a public raid log and shows who used consumables and enchants. By using it you accept the terms below. If you do not accept them, do not use it.${donate ? ' Donations are voluntary. They go to jony0133, not to Blizzard or WarcraftLogs, and they do not buy or unlock anything.' : ''}</p>
+  <h3>1. Not affiliated with Blizzard</h3><p>Slack Check is not made, endorsed, sponsored or approved by Blizzard Entertainment, Inc. or Microsoft, and is not connected to them in any way. World of Warcraft, Warcraft and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and other countries. Game names, item names, icons and boss pictures belong to Blizzard Entertainment and are used only to identify what the log contains.</p>
+  <h3>2. Not affiliated with anyone else either</h3><p>Slack Check is not affiliated with or endorsed by WarcraftLogs, RPGLogs, Archon, Wowhead or Discord. It also has nothing to do with Slack Technologies, Salesforce, or the Slack app. “Slack” here means slacking in a raid. All other names and trademarks belong to their owners.</p>
+  <h3>3. Where the data comes from</h3><p>Raid data comes from WarcraftLogs${WEB ? ', through its official API and with your own WarcraftLogs sign-in' : LOCAL ? ', through its official API' : ', read from the report page in the browser of whoever scanned the log'}, and some item names come from Wowhead. Your use of their data is also covered by their own terms. Slack Check does not change logs, and it cannot make a private log public. If a log is deleted or made private on WarcraftLogs, a copy opened earlier can still be saved where it was opened.</p>
   <h3>4. It can be wrong</h3><p>A log does not record everything. Something shown as missing was not seen in the log, which is not proof that it was not used. Counts, enchant ratings and “BIS” labels are opinions and estimates. Do not treat them as the only reason to remove, punish or publicly shame a player.</p>
-  <h3>5. Your data</h3><p>There is no ${WEB ? 'Forever Slackers account' : 'account'}, no advertising and no tracking. ${WEB ? 'You sign in on WarcraftLogs’ own site, so Forever Slackers never sees your password. WarcraftLogs then gives this browser a key that can read logs, private ones you have access to included. The key and the raids you open stay in this browser and are sent to nobody but WarcraftLogs. It forgets the key after 30 days. The page is hosted by GitHub, item names come from Wowhead, pictures from WarcraftLogs’ image server and the font from Google. Like any website you visit, they can see your IP address. “Sign out” deletes the key. You can delete a raid by right-clicking it under “Previous imports”, or all of them by clearing this site’s data. You can also remove Forever Slackers in your WarcraftLogs settings.' : LOCAL ? 'Logs you open are saved on the computer that runs Forever Slackers, so they open faster next time. They contain character names, gear and what was used in the raid. If you enter a WarcraftLogs client ID and secret, they are saved on that computer and sent only to WarcraftLogs. You can delete a log by right-clicking it under “Previous imports”.' : 'Raids you add are kept in your own browser and are not sent to the author or to other visitors. They contain character names, gear and what was used in the raid. You can delete one by right-clicking it under “Previous imports”, or all of them by clearing this site’s data. The page is hosted on claude.ai, which has its own terms and privacy policy.'}</p>
-  <h3>6. Fair use</h3><p>Do not use Forever Slackers to harass anyone, to overload WarcraftLogs or get around its limits, to break Blizzard’s or WarcraftLogs’ rules, or to pass it off as an official product. Files you save and send to others are your responsibility.</p>
-  <h3>7. No warranty</h3><p>Forever Slackers is provided “as is” and “as available”, without warranties of any kind, express or implied, including accuracy, availability, merchantability, fitness for a particular purpose and non-infringement.</p>
-  <h3>8. Limitation of liability</h3><p>As far as the law allows, the author is not liable for any direct, indirect, incidental or consequential loss that comes from using Forever Slackers or from not being able to use it. That includes lost data, lost loot, lost raid spots and guild drama. Nothing here limits rights that cannot be limited by law.</p>
-  <h3>9. Changes</h3><p>Forever Slackers and these terms can change or disappear at any time without notice. If you keep using it after a change, the new terms apply. If one part of these terms turns out to be invalid, the rest still applies.</p>
+  <h3>5. Your data</h3><p>There is no ${WEB ? 'Slack Check account' : 'account'}, no advertising and no tracking. ${WEB ? 'You sign in on WarcraftLogs’ own site, so Slack Check never sees your password. WarcraftLogs then gives this browser a key that can read logs, private ones you have access to included. The key and the raids you open stay in this browser and are sent to nobody but WarcraftLogs. It forgets the key after 30 days. The page is hosted by GitHub, item names come from Wowhead, pictures from WarcraftLogs’ image server and the font from Google. Like any website you visit, they can see your IP address. “Sign out” deletes the key. You can delete a raid by right-clicking it under “Previous imports”, or all of them by clearing this site’s data. You can also remove Slack Check in your WarcraftLogs settings.' : LOCAL ? 'Logs you open are saved on the computer that runs Slack Check, so they open faster next time. They contain character names, gear and what was used in the raid. If you enter a WarcraftLogs client ID and secret, they are saved on that computer and sent only to WarcraftLogs. You can delete a log by right-clicking it under “Previous imports”.' : 'Raids you add are kept in your own browser and are not sent to the author or to other visitors. They contain character names, gear and what was used in the raid. You can delete one by right-clicking it under “Previous imports”, or all of them by clearing this site’s data. The page is hosted on claude.ai, which has its own terms and privacy policy.'}</p>
+  <h3>6. Fair use</h3><p>Do not use Slack Check to harass anyone, to overload WarcraftLogs or get around its limits, to break Blizzard’s or WarcraftLogs’ rules, or to pass it off as an official product. Files you save and send to others are your responsibility.</p>
+  <h3>7. No warranty</h3><p>Slack Check is provided “as is” and “as available”, without warranties of any kind, express or implied, including accuracy, availability, merchantability, fitness for a particular purpose and non-infringement.</p>
+  <h3>8. Limitation of liability</h3><p>As far as the law allows, the author is not liable for any direct, indirect, incidental or consequential loss that comes from using Slack Check or from not being able to use it. That includes lost data, lost loot, lost raid spots and guild drama. Nothing here limits rights that cannot be limited by law.</p>
+  <h3>9. Changes</h3><p>Slack Check and these terms can change or disappear at any time without notice. If you keep using it after a change, the new terms apply. If one part of these terms turns out to be invalid, the rest still applies.</p>
   <p class="n">Last updated 23 December 2026</p></div>`);
 }
 document.documentElement.classList.remove('wait');

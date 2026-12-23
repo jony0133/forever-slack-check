@@ -15,7 +15,7 @@ const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-
 const SAVED = window.SAVED_RAID, WEB = SAVED ? null : window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
 // R is the raid being drawn. With several logs open, enchants use one of them (GEAR) and consumables all of them together (MIX).
 let RAIDS = [], GEAR = null, MIX = null;
-let R = null, ICONS = { ...UI_ICONS }, list = [], scope = 'boss', unused = false;
+let R = null, ICONS = { ...UI_ICONS }, list = [], unused = false;
 
 // ---------- enchants ----------
 const keyOf = (i, item) => i === 15 ? (TWO.has(item) ? 'two' : 'one') : i === 16 ? (SHIELD.has(item) ? 'shield' : HELD.has(item) ? 'held' : 'offw') : KEY[i];
@@ -126,7 +126,7 @@ function drawEnchants() {
   const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set(r.w[i].filter(o => o.j.st === 'bad').map(o => o.item)).size)));
   // The two tabs are there only if they would show different raiders.
   const split = rows.some(r => r.nb) && rows.some(r => !r.nb), shown = split && onlyWarn ? rows.filter(r => r.nb) : rows;
-  const tabs = split ? `<span class="flt" role="group" aria-label="Show"><button data-only="1" aria-pressed="${onlyWarn}" aria-label="Only raiders with warnings">${TRI}</button><button data-only="" aria-pressed="${!onlyWarn}">All</button></span>` : '';
+  const tabs = split ? `<span class="flt" role="group" aria-label="Show"><i class="thumb"></i><button data-only="1" aria-pressed="${onlyWarn}" aria-label="Only raiders with warnings">${TRI}</button><button data-only="" aria-pressed="${!onlyWarn}">All</button></span>` : '';
   const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
   $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh${split ? ' has' : ''}"><span class="r0"><span aria-hidden="true">Raider</span>${tabs}</span>${cols.map(i => `<span aria-hidden="true">${SLOT[i]}</span>`).join('')}</div>` +
     shown.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
@@ -184,9 +184,11 @@ const upOn = (n, of) => { const all = of === bossPulls() || RAIDS.length > 1; re
 // A buff that is up at a pull without having started in a fight was taken before it. When it is gone, on death or after
 // its hour, and then up again, that was another one. The same item cannot be used twice within an hour.
 const HOUR = 3600e3;
+// Up at this pull by the raider's stats, though the log's buff list leaves it out
+const byStat = (p, f, id) => (p.quiet || []).some(x => x[0] === +id && x[1] === +f);
 function blastedOf(p) {
   const at = new Map(R.fights.map(f => [f[0], f])), seen = [];
-  for (const f in p.pull) for (const id in RULES.blasted) seen.push([+id, at.get(+f)[4], (p.pull[f][3] || []).includes(+id) ? 'up' : 'not', +f]);
+  for (const f in p.pull) for (const id in RULES.blasted) seen.push([+id, at.get(+f)[4], (p.pull[f][3] || []).includes(+id) || byStat(p, f, id) ? 'up' : 'not', +f]);
   for (const x of p.blast || []) seen.push([x[0], x[1], x[2] ? 'start' : 'end', x[3]]);
   // Raids read before starts and ends were kept only have the moment of use.
   if (!p.blast) for (const u of p.uses) if (RULES.blasted[u[0]]) seen.push([u[0], at.get(u[1])[4] + u[2] * 1000, 'start', u[1]]);
@@ -203,12 +205,12 @@ function blastedOf(p) {
 }
 function drawConsumables() {
   const P = [...R.players].sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name));
-  const boss = new Set(R.fights.filter(isBoss).map(f => f[0])), inScope = u => scope === 'all' || boss.has(u[1]) === (scope === 'boss');
+  const boss = new Set(R.fights.filter(isBoss).map(f => f[0]));
   const data = new Map(), names = new Map(), single = new Map();
   // The row for one kind of bomb or juju. Kinds this page does not know yet keep the log's name and the general icon.
   const one = (r, id) => { const n = RULES.singles[id]?.[0] || useName(id); RULES.icons[n] ??= RULES.icons[r[0]]; if (!single.has(n)) single.set(n, { of: r, row: [n, [+id], null, { ...r[3], each: 0 }] }); return single.get(n).row; };
   for (const p of P) for (const u of p.uses) {
-    if (!inScope(u)) continue;
+    if (!boss.has(u[1])) continue; // only boss pulls count, not trash
     let r = rowOf(u[0]); if (!r) continue;
     if (r === 'other') r = names.get(u[0]) || names.set(u[0], [useName(u[0]), [u[0]], null]).get(u[0]);
     else if (r[3]?.each) r = one(r, u[0]);
@@ -289,21 +291,21 @@ function drawConsumables() {
     const have = k => pulls(p).filter(f => canHold(f, 14 + k)).length;
     return `<span class="cell" data-tip="${tipOf(l.length > 1 ? 'Weapon stones and oils' : RULES.stones[l[0][0]][0], p, l.flatMap(([id, n]) => [1, 2].filter(k => n[k]).map(k => `${l.length > 1 ? E(RULES.stones[id][0]) + ', ' : ''}${k === 1 ? 'Main hand' : 'Off hand'}: ${n[k]} of ${have(k)} boss pulls`)))}">${pic(uiPic(RULES.stones[l[0][0]]), '', '', upOn(on.length, of.length))}</span>`;
   };
-  if (scope !== 'trash') cats.push({ name: 'Active on boss pulls', up: 1, cols: [...buffs, ...(unused ? [] : [[STONE, STONE, stone]])] });
+  cats.push({ name: 'Active on boss pulls', up: 1, cols: [...buffs, ...(unused ? [] : [[STONE, STONE, stone]])] });
   // One small icon per item used, out of the most a raider can use in a raid. Several raids together show one icon per item, with a number.
   const used3 = new Map(P.map(p => [p, blastedOf(p)])), blasted = p => {
     const l = used3.get(p), kinds = new Map(); for (const x of l) kinds.set(x.id, (kinds.get(x.id) || 0) + 1);
     const lone = RAIDS.length < 2 && l.length <= RULES.blastedMax, img = id => uiPic(RULES.blasted[id]);
     const icons = lone ? [...l.map(x => pic(img(x.id))), ...Array(RULES.blastedMax - l.length).fill(pic('', 'void'))] : [...kinds].map(([id, n]) => pic(img(id), '', '', `<span class="ct">${n}</span>`));
-    const tip = l.map(x => `${E(RULES.blasted[x.id][0])}<br><span class="on">${x.how === 'before' ? 'Used before' : 'Used on'} ${E(fightName(x.f))}${x.on.size ? `, up on ${x.on.size} boss pull${x.on.size > 1 ? 's' : ''}` : ''}</span>`);
+    const tip = l.map(x => `${E(RULES.blasted[x.id][0])}<br><span class="on">${x.how === 'before' ? 'Used before' : 'Used on'} ${E(fightName(x.f))}${x.on.size ? `, up on ${x.on.size} boss pull${x.on.size > 1 ? 's' : ''}` : ''}</span>${[...x.on].some(f => byStat(p, f, x.id)) ? `<br><span class="on">Seen by their ${x.id === 10667 ? 'strength' : 'agility'}, the log’s buff list misses it</span>` : ''}`);
     return `<span class="cell duo three"${l.length ? ` data-tip="${tipOf(lone ? `${l.length} of ${RULES.blastedMax} used` : `${l.length} used`, p, tip)}"` : ''}>${icons.join('')}${l.length ? '' : '<span class="sr">not seen</span>'}</span>`;
   };
   if (!unused && [...used3.values()].some(l => l.length)) cats.splice(cats.findIndex(c => c.up) < 0 ? cats.length : cats.findIndex(c => c.up), 0, { name: 'Blasted Lands', color: '#82c99a', cols: [['Blasted Lands', 'Blasted Lands', blasted]] });
   const shown = cats.filter(c => c.cols.length), flat = shown.flatMap(c => c.cols.map((x, i) => ({ x, st: (i ? '' : ' st') + (c.up ? ' up' : '') })));
   const HEAD2 = { 'Bane pots': Object.values(RULES.slayers), 'Blasted Lands': [RULES.blasted[10667], RULES.blasted[10669]] }; // columns with two icons in the header
   const at = $('#consumables .scroll'), pos = at ? [at.scrollLeft, at.scrollTop] : [0, 0];
-  $('#consumables').innerHTML = `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Fights">${[['boss', 'Bosses'], ['trash', 'Trash'], ['all', 'Overall']].map(([k, l]) => `<button data-scope="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div><button class="btn" id="unused" role="switch" aria-checked="${unused}"><i></i>Show misc</button><button class="btn" id="about">What the log can’t show</button></div></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}" aria-label="${E(x[0])}"><span>${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('#consumables').innerHTML = `<div class="bar"><div class="act"><button class="btn" id="unused" role="switch" aria-checked="${unused}"><i></i>Show misc</button><button class="btn" id="about">What the log can’t show</button></div></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : x[0] === 'Blasted Lands' ? ' bl' : ''}" aria-label="${E(x[0])}"><span>${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   if (!flat.length) $('#consumables .scroll').innerHTML = `<div class="blank"><p>Nothing used here.</p></div>`;
   $('#consumables .scroll').scrollTo(...pos);
 }
@@ -320,14 +322,14 @@ function lightColumns(th) {
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') lightColumns(e.target.closest?.('.bag thead th:not(.corner)') || null); });
 document.documentElement.addEventListener('pointerleave', () => lightColumns(null));
 function openAbout() {
-  open($('#pop'), win('<div><h2>What the log can’t show</h2></div>', '', `<div class="db quest"><ul><li>Anything used between fights that leaves no buff, such as mana potions and runes. A Blasted Lands item that was used and lost again between two fights is not seen either.</li><li>An empty square is not proof that a buff was missing. The log leaves some out of its pull list, for example Flask of Natural Precision and Greater Mageblood Elixir. Those only show when they are applied or run out during a boss fight.</li><li>Weapon oils and stones are read at the pull, so time between pulls is unknown.</li><li>Gear is read at every boss pull. Gear worn only on trash is not in the log.</li></ul></div>`));
+  open($('#pop'), win('<div><h2>What the log can’t show</h2></div>', '', `<div class="db quest"><ul><li>Only boss pulls are counted, not trash.</li><li>Anything used between fights that leaves no buff, such as mana potions and runes. A Blasted Lands item that was used and lost again between two fights is not seen either.</li><li>An empty square is not proof that a buff was missing. The log leaves some out of its pull list, for example Flask of Natural Precision and Greater Mageblood Elixir. Those only show when they are applied or run out during a boss fight.</li><li>Weapon oils and stones are read at the pull, so time between pulls is unknown.</li><li>Gear is read at every boss pull. Gear worn only on trash is not in the log.</li></ul></div>`));
 }
 const uiPic = x => `<img src="${UI_ICONS[x[1]] || ''}" alt="${E(x[0])}">`, flaskPic = id => uiPic(RULES.flasks[id]);
 const abIcon = (id, k) => RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : /^inv_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
 function openUses(p) {
   const by = new Map();
   for (const u of p.uses) { if (!rowOf(u[0])) continue; if (!by.has(u[1])) by.set(u[1], []); by.get(u[1]).push(u); }
-  const up = {}, n = Object.keys(p.pull).length; for (const f in p.pull) for (const id of upBuffs(p, f)) if (buffRow(id) || RULES.blasted[id]) up[id] = (up[id] || 0) + 1;
+  const up = {}, n = Object.keys(p.pull).length; for (const f in p.pull) for (const id of new Set([...upBuffs(p, f), ...(p.quiet || []).filter(x => x[1] === +f).map(x => x[0])])) if (buffRow(id) || RULES.blasted[id]) up[id] = (up[id] || 0) + 1;
   open($('#side'), win(`<div>${who(p)}</div>`, specIcon(p), `<div class="db uses">
   ${Object.keys(up).length ? `<h3>${upHead(n)}</h3><div class="buffs">${Object.entries(up).sort((a, b) => b[1] - a[1]).map(([id, k]) => `<p>${pic(abIcon(id, buffRow(id)?.[0]).replace('class="mi" ', ''), '', '', noCount(id) && k < n ? '' : `<span class="ct${k === n ? ' full' : ''}">${k}</span>`)}<span>${E(buffName(id))}</span></p>`).join('')}</div>` : ''}
   <div class="fs">${[...by].sort((a, b) => a[0] - b[0]).map(([f, us]) => `<div class="fl"><h3>${E(fightName(f))}</h3>${us.sort((a, b) => (b[3] - a[3]) || a[2] - b[2]).map(u => { const r = rowOf(u[0]), o = r?.[3] || {}; return `<p><span class="t${u[3] ? ' pr' : ''}">${u[3] ? 'before' : clock(u[2])}</span>${abIcon(u[0], r?.[0])}<span>${E(useName(u[0]))}${o.hits && !o.tick ? ` <i class="dim">hit ${+u[4]}, ${num(u[5])} damage</i>` : u[5] && !/Rage/.test(useName(u[0])) ? ` <i class="dim">${num(u[5])}${o.sum ? ' absorbed' : ''}</i>` : ''}</span></p>`; }).join('')}</div>`).join('') || '<p class="dim">No item use in the log.</p>'}</div></div>`, `style="${col(p)}"`));
@@ -364,11 +366,12 @@ function blend(rs) {
     for (const i in r.ab) if (!m.ab[i]?.[0]) m.ab[i] = r.ab[i];
     for (const p of r.players) {
       const key = p.name + '|' + p.cls; let o = by.get(key);
-      if (!o) { by.set(key, o = { id: by.size + 1, name: p.name, cls: p.cls, spec: {}, sets: [], pull: {}, uses: [], flask: [], blast: [] }); m.players.push(o); }
+      if (!o) { by.set(key, o = { id: by.size + 1, name: p.name, cls: p.cls, spec: {}, sets: [], pull: {}, uses: [], flask: [], blast: [], quiet: [] }); m.players.push(o); }
       const n = o.sets.length; o.sets.push(...p.sets);
       for (const f in p.pull) { const [s, ...rest] = p.pull[f]; o.pull[id(+f)] = [s + n, ...rest]; }
       for (const f in p.spec) o.spec[id(+f)] = p.spec[f];
       for (const u of p.uses) o.uses.push([u[0], id(u[1]), ...u.slice(2)]);
+      for (const x of p.quiet || []) o.quiet.push([x[0], id(x[1])]);
       for (const x of p.blast || p.uses.filter(u => RULES.blasted[u[0]]).map(u => [u[0], r.fights.find(f => f[0] === u[1])[4] + u[2] * 1000, 1, u[1]])) o.blast.push([x[0], at(x[1]), x[2], id(x[3])]);
       for (const x of p.flask || []) o.flask.push([x[0], at(x[1]), at(x[2])]);
     }
@@ -414,9 +417,9 @@ async function saveFile(b) {
 function openAdd() {
   open($('#pop'), win('<div><h2>Scan a log</h2></div>', '', `<div class="db quest">
   <h3>Once</h3><p>Drag this button to your bookmarks bar. Ctrl+Shift+B shows the bar.</p>
-  <p class="bm"><a class="btn" id="bm" draggable="true" href="${E(bookmark)}">Scan with Forever Slackers</a></p>
+  <p class="bm"><a class="btn" id="bm" draggable="true" href="${E(bookmark)}">Scan with Slack Check</a></p>
   <h3>For every log</h3>
-  <ol><li>Open the log on WarcraftLogs and click the bookmark.</li><li>After two or three minutes, click “Copy and open Forever Slackers”.</li><li>Click this page and press Ctrl+V. The raid opens.</li></ol>
+  <ol><li>Open the log on WarcraftLogs and click the bookmark.</li><li>After two or three minutes, click “Copy and open Slack Check”.</li><li>Click this page and press Ctrl+V. The raid opens.</li></ol>
   <p id="msg" role="status"></p>
   <details><summary>Dragging doesn’t work?</summary><p>Copy the bookmark address, add a bookmark for any page, then edit it and paste this as its address.</p><button class="btn" id="copy">Copy bookmark address</button></details>
   <p class="fine">Works on a computer. The raid is kept in this browser only. “Save as HTML” makes a copy to send.</p></div>`));
@@ -426,9 +429,8 @@ document.addEventListener('click', async e => {
   const player = id => R.players.find(p => p.id == id);
   if (t.dataset.p) openGear(player(t.dataset.p));
   else if (t.dataset.cP) openUses(player(t.dataset.cP));
-  else if (t.dataset.only !== undefined) { const on = !!t.dataset.only; if (on === onlyWarn) return; onlyWarn = on; drawEnchants(); $(`#enchants [data-only="${on ? 1 : ''}"]`).focus({ preventScroll: true }); for (const r of document.querySelectorAll('#enchants .pl')) r.animate?.([{ opacity: .3 }, { opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 220, easing: 'ease-out' }); }
+  else if (t.dataset.only !== undefined) { const on = !!t.dataset.only; if (on === onlyWarn) return; onlyWarn = on; drawEnchants(); $(`#enchants [data-only="${on ? 1 : ''}"]`).focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('#enchants .thumb').animate([{ transform: `translateX(${on ? 100 : 0}%)` }, { transform: `translateX(${on ? 0 : 100}%)` }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); for (const r of document.querySelectorAll('#enchants .pl')) r.animate?.([{ opacity: .3 }, { opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 220, easing: 'ease-out' }); }
   else if (t.dataset.gear) { GEAR = R = RAIDS[t.dataset.gear]; drawEnchants(); fade('#enchants .scroll'); }
-  else if (t.dataset.scope) { scope = t.dataset.scope; drawConsumables(); fade('#consumables'); }
   else if (t.id === 'unused') { unused = !unused; drawConsumables(); fade('#consumables .scroll'); const b = $('#unused'); b.focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) b.classList.add(unused ? 'go-on' : 'go-off'); }
   else if (t.id === 'add' || t.dataset.add) openAdd();
   else if (t.id === 'save') saveFile(t);
@@ -453,8 +455,8 @@ const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED,
   remove: async codes => { for (const c of codes) { if (WEB) await WEB.remove(c); else if (LOCAL) await ask('api/remove?code=' + c, { method: 'POST' }); else { const m = mine(); delete m[c]; localStorage.setItem(LS, JSON.stringify(m)); localStorage.setItem(GONE, JSON.stringify([...gone(), c])); } list = list.filter(x => x.code !== c); } picker(); },
   imports: async () => { if (WEB) return WEB.ask('raids/index.json'); const l = await fetch('raids/index.json').then(r => r.json()).catch(() => []); return LOCAL ? l : [...l.filter(x => !gone().includes(x.code)), ...Object.values(mine()).filter(r => valid(r) && !l.some(x => x.code === r.code)).map(listing)].sort((a, b) => b.date - a.date); },
   open: async code => { if (FIELD) return readOne(code); await load(code); picker(); } };
-const ask = async (u, o) => { if (WEB) return WEB.ask(u); const r = await fetch(u, o).catch(() => null); if (!r) throw Error('The Forever Slackers program is not running. Start it again, then reload this page.'); const j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
-const LATEST = 'Latest raid', TOP = [['Onyxia’s Lair', /onyxia/i, 'zone-1001'], ['Barrow Deeps', /barrow/i, 'zone-3003'], ['Hyjal', /hyjal/i, 'zone-3002']], tilePic = n => `<img class="zi" src="${UI_ICONS[n] || ''}" alt="">`;
+const ask = async (u, o) => { if (WEB) return WEB.ask(u); const r = await fetch(u, o).catch(() => null); if (!r) throw Error('The Slack Check program is not running. Start it again, then reload this page.'); const j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
+const TOP = [['Onyxia’s Lair', /onyxia/i, 'zone-1001'], ['Barrow Deeps', /barrow/i, 'zone-3003'], ['Hyjal', /hyjal/i, 'zone-3002']], tilePic = n => `<img class="zi" src="${UI_ICONS[n] || ''}" alt="">`;
 let next = '', stop = null;
 function openKey(msg = '') {
   if (WEB?.client()) {
@@ -463,9 +465,9 @@ function openKey(msg = '') {
     $('#signin').onclick = e => { const b = e.currentTarget; b.disabled = true; WEB.signIn(next).catch(x => { b.disabled = false; quest('That did not work', `<p>${E(x.message)}</p>`); }); }; return $('#signin').focus();
   }
   if (WEB) {
-    quest('Set up signing in', `<p>Once, by the owner of this page. It has to be a new client: the one with a secret does not work here.</p><ol><li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Forever Slackers. Visitors see that name.</li><li>Use this redirect URL: <code>${E(WEB.home)}</code></li><li>Turn “Public Client” on, then click Create.</li><li>Paste the client ID here. There is no secret to paste.</li></ol><form id="webf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p>`); return $('#k').focus();
+    quest('Set up signing in', `<p>Once, by the owner of this page. It has to be a new client: the one with a secret does not work here.</p><ol><li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Slack Check. Visitors see that name.</li><li>Use this redirect URL: <code>${E(WEB.home)}</code></li><li>Turn “Public Client” on, then click Create.</li><li>Paste the client ID here. There is no secret to paste.</li></ol><form id="webf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p>`); return $('#k').focus();
   }
-  quest('Connect to WarcraftLogs', `<ol><li>Open <a href="https://forever.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Forever Slackers, use http://localhost as the redirect URL, and leave “Public Client” off.</li><li>Paste the client ID and secret here.</li></ol><form id="keyf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><label>Client secret<input class="in" id="k2" type="password" autocomplete="off"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p><p class="fine">They are saved on this computer only, and never in the page or in a file you save and send.</p>`); $('#k').focus();
+  quest('Connect to WarcraftLogs', `<ol><li>Open <a href="https://forever.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Slack Check, use http://localhost as the redirect URL, and leave “Public Client” off.</li><li>Paste the client ID and secret here.</li></ol><form id="keyf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><label>Client secret<input class="in" id="k2" type="password" autocomplete="off"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p><p class="fine">They are saved on this computer only, and never in the page or in a file you save and send.</p>`); $('#k').focus();
 }
 async function find(text) {
   text = text.trim(); if (!text) return $('#q').focus();
@@ -473,21 +475,21 @@ async function find(text) {
   if (!codes.length && /^[A-Za-z0-9]{16}$/.test(text) && /\d/.test(text)) codes.push(text);
   if (codes.length > 1) return quest('One log at a time', '<p>That is more than one log. Paste a single link.</p>');
   if (codes.length) return readOne(codes[0]);
-  const link = /\/(user|character|guild)\//.test(text);
-  if (!link && isLink(text)) return quest('That is not a log link', '<p>A log link looks like forever.warcraftlogs.com/reports/ followed by 16 letters and numbers.</p>');
+  const link = /\/guild\//.test(text);
+  if (!link && isLink(text)) return quest('That is not a log or guild link', '<p>A log link looks like forever.warcraftlogs.com/reports/ followed by 16 letters and numbers.</p><p>A guild link looks like forever.warcraftlogs.com/guild/id/ followed by a number.</p>');
   if (!link) { shut($('#pop')); $('#q').value = text; $('#q').focus(); return live(); }
   quest('Looking for logs', `<p>Asking WarcraftLogs…</p>`);
-  try { const r = await ask('api/logs?' + new URLSearchParams({ text })); pick(r.name, r.logs); $('#pop .one')?.focus({ focusVisible: false }); }
-  catch (e) { e.message === 'nobody' ? quest('Not found', `<p>All guilds can be found, but only characters from logs opened here and from their guilds.</p><p>Paste a link to one of their logs instead.</p>`) : trouble(e, text); }
+  try { const r = await ask('api/logs?' + new URLSearchParams({ text })); guildWin(r.name, r.logs, text); }
+  catch (e) { e.message === 'nobody' ? quest('Guild not found', '<p>WarcraftLogs has no guild for that link. Check the link, or paste one of its logs.</p>') : trouble(e, text); }
 }
 function trouble(e, again) { if (e.message === 'key' || /accept the client/.test(e.message)) { next = again; openKey(e.message === 'key' ? '' : e.message); } else quest('That did not work', `<p>${E(e.message)}</p>`); }
-// Players by name while typing, one group per server, like the search on WarcraftLogs. A pasted link opens by itself.
+// Guilds by name while typing, on your own computer only. A pasted link opens by itself.
 const MIN = 3; let asking = 0, timer = 0, at = -1;
 const letters = t => t.replace(/[^\p{L}\p{N}]/gu, '').length, isLink = t => /^https?:|warcraftlogs\.com|\//i.test(t);
 addEventListener('pageshow', e => { if (e.persisted && $('#signin')) $('#signin').disabled = false; }); // back from WarcraftLogs without signing in
 // A pasted link opens by itself. The button is there to start it again, if its window was closed.
 const isLog = t => isLink(t) || /^(?=\S*\d)[A-Za-z0-9]{16}$/.test(t);
-function goBtn() { const g = $('#go'), on = isLog($('#q').value.trim()); if (g.hidden !== on) return; g.hidden = !on; if (on) fade('#go'); }
+function goBtn() { const g = $('#go'), on = isLog($('#q').value.trim()); if (on) g.textContent = /\/guild\//.test($('#q').value) ? 'Find raids' : 'Scan log'; if (g.hidden !== on) return; g.hidden = !on; if (on) fade('#go'); }
 function hideHits() { asking++; clearTimeout(timer); at = -1; if ($('#hits')?.matches(':popover-open')) $('#hits').hidePopover(); $('#q').setAttribute('aria-expanded', false); $('#q').removeAttribute('aria-activedescendant'); }
 function placeHits() {
   const h = $('#hits'), q = $('#q').getBoundingClientRect(), up = q.top > innerHeight / 2, w = Math.min(innerWidth - 16, Math.max(q.width, 400));
@@ -503,20 +505,15 @@ function mark(i) {
 function live() {
   const text = $('#q').value.trim(), my = ++asking; clearTimeout(timer);
   if (letters(text) < MIN || isLink(text)) return hideHits();
-  if (WEB) return showHits('<p>Paste a link here: a log, or a guild, character or uploader page on WarcraftLogs.</p>');
+  if (WEB) return showHits('<p>Paste a log or guild link from WarcraftLogs.</p>');
   const slow = setTimeout(() => my === asking && !$('#hits').matches(':popover-open') && showHits('<p>Searching…</p>'), 500);
   timer = setTimeout(async () => {
     let l; try { l = await ask('api/find?' + new URLSearchParams({ text })); } catch (e) { if (my === asking) { hideHits(); trouble(e, text); } return; } finally { clearTimeout(slow); }
     if (my !== asking || document.activeElement !== $('#q')) return;
-    // Guilds stand first. If a character fits the text better, only three of them do.
-    const { people: ps, guilds: gs } = l, gb = gs[0]?.rank ?? 9, pb = ps[0]?.rank ?? 9, g = gs.slice(0, pb < gb ? 3 : 8);
-    const on = {}; let n = 0; for (const p of ps) (on[p.region + ' - ' + p.server] ??= []).push(p);
-    showHits((g.length + ps.length ? `<div role="listbox" aria-label="Guilds and characters">${g.length ? `<section role="group" aria-label="Guilds"><h3>Guilds</h3>${g.map(x => `<button type="button" role="option" tabindex="-1" id="hit${n++}" data-guild="${+x.id}">${tilePic('inv_shirt_guildtabard_01')}<b>${E(x.name)}</b><span>${E(x.region + ' - ' + x.server)}</span></button>`).join('')}</section>` : ''}${Object.entries(on).map(([s, a]) => `<section role="group" aria-label="${E(s)}"><h3>${E(s)}</h3>${a.map(p => `<button type="button" role="option" tabindex="-1" id="hit${n++}" data-id="${+p.id}">${UI_ICONS['classicon_' + p.cls.toLowerCase()] ? tilePic('classicon_' + p.cls.toLowerCase()) : ''}<b style="--c:${CLS[p.cls] || '#ddd'}">${E(p.name)}</b><span>${E(p.guild)}</span></button>`).join('')}</section>`).join('')}</div>` : '<p>No guild has that name, and no character in logs opened here or in their guilds.</p>')
-      + `<p>Someone missing? <a href="https://forever.warcraftlogs.com/search/?term=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">Search on WarcraftLogs</a> and paste a link to their log.</p>`);
-    if (pb < gb && g.length) mark(g.length);
+    showHits(l.guilds.length ? `<div role="listbox" aria-label="Guilds"><section role="group" aria-label="Guilds"><h3>Guilds</h3>${l.guilds.map((x, n) => `<button type="button" role="option" tabindex="-1" id="hit${n}" data-guild="${+x.id}">${tilePic('inv_shirt_guildtabard_01')}<b>${E(x.name)}</b><span>${E(x.region + ' - ' + x.server)}</span></button>`).join('')}</section></div>` : '<p>No guild with that name.</p>');
   }, 140);
 }
-function choose(b) { hideHits(); find('https://forever.warcraftlogs.com/' + (b.dataset.guild ? 'guild/id/' + b.dataset.guild : 'character/id/' + b.dataset.id)); }
+function choose(b) { hideHits(); find('https://forever.warcraftlogs.com/guild/id/' + b.dataset.guild); }
 if (FIELD) {
   const q = $('#q'), h = $('#hits');
   $('#pop').addEventListener('close', goBtn);
@@ -528,31 +525,63 @@ if (FIELD) {
   h.addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(b); });
   addEventListener('resize', () => h.matches(':popover-open') && placeHits());
 }
-function pick(user, logs, z) {
-  const of = TOP.map(([, x]) => logs.filter(l => x.test(l.zone))); z ??= Math.max(0, of.findIndex(l => l[0] && l[0].date === Math.max(...of.flat().map(a => a.date))));
-  const newest = of.flat().sort((a, b) => b.date - a.date)[0];
-  quest(E(user), `<div class="zones" role="group" aria-label="Raid">${TOP.map(([n], i) => `<button class="btn" data-zone="${i}" aria-pressed="${i === z}">${tilePic(TOP[i][2])}<span>${n}</span><small>${of[i].length} ${of[i].length === 1 ? 'log' : 'logs'}</small></button>`).join('')}</div>
-  ${of[z].length ? `<div class="logs">${of[z].map(l => `<div><button type="button" class="one" data-code="${E(l.code)}">${tilePic(TOP[z][2])}<b>${day(l.date)}</b><span>${E(l.title)}</span><em>${l === newest ? LATEST : ''}</em></button></div>`).join('')}</div>` : `<p>${E(user)} has no logs for this raid.</p>`}`);
-  const d = $('#pop');
-  for (const b of d.querySelectorAll('[data-zone]')) b.onclick = () => { pick(user, logs, +b.dataset.zone); fade('#pop .logs, #pop .db > p'); $(`#pop [data-zone="${b.dataset.zone}"]`).focus(); };
-  for (const x of d.querySelectorAll('.one')) x.onclick = () => readOne(x.dataset.code);
+// The raids of a guild since a date: one of them can be opened, or all of them imported. The same raid uploaded twice is one raid, the longest log of it.
+const iso = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10), got = c => list.some(l => l.code === c && l.done !== false && !l.old);
+let since = '';
+function guildWin(name, logs, link) {
+  const raids = []; for (const l of logs) { const t = TOP.find(([, x]) => x.test(l.zone)); if (!t) continue; const same = raids.find(r => r.zone === l.zone && Math.abs(r.date - l.date) < 18e5); if (!same) raids.push({ ...l, pic: t[2], codes: [l.code] }); else { same.codes.push(l.code); if (l.end - l.date > same.end - same.date) Object.assign(same, { code: l.code, title: l.title, date: l.date, end: l.end }); } }
+  const now = new Date(), week = new Date(now - 7 * 864e5); since ||= iso(new Date(week.getFullYear(), week.getMonth(), 1));
+  quest(E(name), `<div class="gd"><label for="since">Raids since</label><input class="in" type="date" id="since" value="${since}" max="${iso(now)}"><button type="button" class="btn go" id="all"></button></div><div class="logs"></div>`);
+  const box = $('#pop .logs'), all = $('#all'), day1 = $('#since');
+  const draw = () => {
+    const from = +new Date(since + 'T00:00'), hit = raids.filter(r => r.date >= from), todo = hit.filter(r => !r.codes.some(got));
+    box.innerHTML = hit.map(r => { const c = r.codes.find(got); return `<div><button type="button" class="one" data-code="${E(c || r.code)}">${tilePic(r.pic)}<b>${day(r.date)}</b><span>${E(r.zone)}</span><em>${c ? 'Imported' : ''}</em></button></div>`; }).join('') || `<p>${raids.length ? 'No raids since then.' : 'This guild has no raids on WarcraftLogs yet.'}</p>`;
+    all.hidden = !hit.length; all.disabled = !todo.length; all.textContent = !todo.length ? 'All imported' : todo.length === 1 ? 'Import 1 raid' : `Import ${todo.length === hit.length ? 'all ' : ''}${todo.length} raids`; all.onclick = () => readAll(name, todo, link);
+    for (const x of box.querySelectorAll('.one')) x.onclick = () => readOne(x.dataset.code);
+  };
+  // A date that is only half typed changes nothing yet
+  day1.oninput = () => { if (!day1.value || day1.value < '2000') return; since = day1.value; draw(); fade('#pop .logs'); };
+  draw(); (all.hidden || all.disabled ? day1 : all).focus({ focusVisible: false });
+}
+// Imports raids one after the other, the newest first. Closing the window stops it; what was read by then is kept.
+async function readAll(name, raids, link) {
+  stop?.abort(); const my = stop = new AbortController(), n = raids.length, bad = []; let done = 0, end = '';
+  quest(`Importing ${n === 1 ? '1 raid' : n + ' raids'}`, `<p id="msg" role="status"></p><div class="track"><i></i></div><p class="fine">Close this window to stop. Raids that are done are kept.</p>`);
+  const msg = $('#msg'), box = $('#pop .track i');
+  for (const [i, r] of raids.entries()) {
+    const line = `${E(r.zone)}, ${day(r.date)}<span class="of">${i + 1} of ${n}</span>`; msg.innerHTML = line;
+    const bar = x => { if (box.isConnected) box.style.transform = `scaleX(${(i + x) / n})`; }; bar(0);
+    try { await fetchLog(r.code, my.signal, j => { if (j.wait) msg.textContent = 'WarcraftLogs asked for a short break. It goes on by itself.'; if (j.part != null) { if (!msg.querySelector('.of')) msg.innerHTML = line; bar(j.part); } }, true); if (my.signal.aborted) break; done++; bar(1); }
+    catch (e) {
+      if (my.signal.aborted) break;
+      if (e.message === 'key' || /accept the client/.test(e.message)) { list = await ask('raids/index.json').catch(() => list); BOT.count?.(); return trouble(e, link); }
+      if (e.message === 'full') { end = 'This browser has no room for more raids. Delete some under Previous imports, then import the rest.'; break; }
+      if (/hourly limit|not answering|not running/.test(e.message)) { end = e.message; break; }
+      bad.push([r, e.message]);
+    }
+  }
+  list = await ask('raids/index.json').catch(() => list); BOT.count?.(); if (my.signal.aborted) return;
+  if (!bad.length && !end) return BOT.past();
+  quest(`${done} of ${n} ${n === 1 ? 'raid' : 'raids'} imported`, `${end ? `<p>${E(end)}</p>` : ''}${bad.length ? `<ul>${bad.map(([r, m]) => `<li>${E(r.zone)}, ${day(r.date)}: ${E(m)}</li>`).join('')}</ul>` : ''}${list.length ? '<button type="button" class="btn go" id="seen">Previous imports</button>' : ''}`);
+  if ($('#seen')) $('#seen').onclick = () => BOT.past();
+}
+// Reads a log and keeps it. `on` hears how far it is.
+async function fetchLog(code, signal, on, room) {
+  if (WEB) return WEB.read(code, signal, on, room);
+  const r = await fetch('api/read?code=' + code, { method: 'POST', signal }).catch(e => { throw signal.aborted ? e : Error('The Slack Check program is not running. Start it again, then reload this page.'); });
+  if (!r.ok) throw Error((await r.json()).error);
+  const rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', ok = false;
+  for (let x; !(x = await rd.read()).done;) { const l = (buf += x.value).split('\n'); buf = l.pop(); for (const j of l.map(t => JSON.parse(t))) { if (j.error) throw Error(j.error); if (j.ready) ok = true; on(j); } }
+  if (!ok) throw Error('The connection was cut before the log was read. Try again.');
 }
 // Reads a log that is not on this computer yet, then opens it.
+const again = new Set();
 async function readOne(code) {
-  stop?.abort(); const my = stop = new AbortController(), have = list.some(l => l.code === code && l.done !== false);
+  stop?.abort(); const my = stop = new AbortController(), old = list.find(l => l.code === code), have = old && old.done !== false && (!old.old || again.has(code)); again.add(code);
   if (!have) quest('Reading the log', `<p id="msg" role="status">Starting…</p><div class="track"><i></i></div><p class="fine">The log is kept ${WEB ? 'in this browser' : 'on this computer'}, so it opens at once next time.</p>`);
   const box = $('#pop .track i'), bar = x => { if (box?.isConnected) box.style.transform = `scaleX(${x})`; }, say = t => { if (box?.isConnected) $('#msg').textContent = t; };
   try {
-    if (!have && WEB) { await WEB.read(code, my.signal, j => { if (j.wait) say('WarcraftLogs asked for a short break. It goes on by itself.'); if (j.part != null) { bar(j.part); say(`${Math.round(j.part * 100)}% read`); } }); if (my.signal.aborted) return; list = await ask('raids/index.json'); }
-    else if (!have) {
-      const r = await fetch('api/read?code=' + code, { method: 'POST', signal: my.signal }).catch(e => { throw my.signal.aborted ? e : Error('The Forever Slackers program is not running. Start it again, then reload this page.'); });
-      if (!r.ok) throw Error((await r.json()).error);
-      const rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', ok = false;
-      for (let x; !(x = await rd.read()).done;) { const l = (buf += x.value).split('\n'); buf = l.pop();
-        for (const j of l.map(t => JSON.parse(t))) { if (j.error) throw Error(j.error); if (j.ready) ok = true; if (j.wait) say('WarcraftLogs asked for a short break. It goes on by itself.'); if (j.part != null) { bar(j.part); say(`${Math.round(j.part * 100)}% read`); } } }
-      if (!ok) throw Error('The connection was cut before the log was read. Try again.');
-      list = await ask('raids/index.json');
-    }
+    if (!have) { await fetchLog(code, my.signal, j => { if (j.wait) say('WarcraftLogs asked for a short break. It goes on by itself.'); if (j.part != null) { bar(j.part); say(`${Math.round(j.part * 100)}% read`); } }).catch(e => { if (!old?.old || my.signal.aborted) throw e; }); if (my.signal.aborted) return; list = await ask('raids/index.json'); }
     const [raid, icons] = await Promise.all([ask(`raids/${code}.json`), ask(`raids/${code}.icons.json`).catch(() => ({}))]);
     if (!valid(raid)) throw Error('This log has no raid the checker can read.');
     addIcons({ icons }); show(raid); picker(); WEB?.at(code); $('#q').value = ''; goBtn(); shut($('#pop')); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
@@ -568,7 +597,7 @@ document.addEventListener('submit', async e => {
 // Pasting copied raid data anywhere on the page opens that raid.
 function addRaid(text) {
   let r; try { r = JSON.parse(text); } catch {}
-  if (!valid(r)) { if (!$('#msg')) openAdd(); $('#msg').textContent = 'That is not raid data. Click “Copy and open Forever Slackers” on the log first.'; return; }
+  if (!valid(r)) { if (!$('#msg')) openAdd(); $('#msg').textContent = 'That is not raid data. Click “Copy and open Slack Check” on the log first.'; return; }
   const keep = x => { localStorage.setItem(GONE, JSON.stringify(gone().filter(c => c !== r.code))); const m = mine(); m[r.code] = x; localStorage.setItem(LS, JSON.stringify(m)); };
   try { keep(r); } catch { try { keep({ ...r, icons: undefined }); } catch {} } // full storage: keep it without pictures
   addIcons(r); show(r); picker(); $('#raid').value = r.code; for (const d of document.querySelectorAll('dialog')) shut(d); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
@@ -619,7 +648,7 @@ function blank() {
   $('#sub').textContent = 'No raid loaded.';
   for (const k of ['enchants', 'consumables']) $('#' + k).innerHTML = '<div class="blank"><h2>Check a raid</h2><p>Enchants and consumables for every raider, from one WarcraftLogs report.</p><button class="btn" data-add="1">Scan a log</button></div>';
 }
-if (WEB) { $('#find').hidden = false; $('#add').hidden = true; $('#q').placeholder = 'Paste a WarcraftLogs link'; $('#q').ariaLabel = 'WarcraftLogs link'; }
+if (WEB) { $('#find').hidden = false; $('#add').hidden = true; }
 else if (LOCAL) { $('#find').hidden = false; $('#add').hidden = true; ask('api/state').then(s => s.key || openKey()).catch(() => {}); } else $('#find').remove();
 if (SAVED) { $('#add').remove(); const l = [].concat(SAVED); if (l.length && l.every(valid)) { l.forEach(addIcons); show(l); } else $('#sub').textContent = 'This file is damaged.'; }
 else if (WEB) WEB.back.then(async b => {

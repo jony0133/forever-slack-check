@@ -17,7 +17,7 @@ export async function pictures(names, wait = 15000) {
   await Promise.all(Array.from({ length: AS.headers ? 6 : 24 }, async () => { for (let n; (n = list.pop());) for (let t = 0; t < 3 && !out[n]; t++) {
     if (t) await new Promise(r => setTimeout(r, 300 * t));
     try {
-      const r = await fetch(`https://assets.rpglogs.com/img/warcraft/abilities/${n}.jpg`, { signal: AbortSignal.timeout(wait), ...AS });
+      const r = await fetch(`https://assets.rpglogs.com/img/warcraft/abilities/${n}.jpg`, { signal: AbortSignal.timeout(wait), ...(t ? { cache: 'reload' } : {}), ...AS }); // a copy the browser kept from showing the picture may not be read, so a second try skips it
       if (r.status === 404) break;
       const b = r.ok ? new Uint8Array(await r.arrayBuffer()) : [];
       if (b[0] === 0xff && b[1] === 0xd8 && b.length < 20000) out[n] = btoa(String.fromCharCode(...b));
@@ -26,25 +26,28 @@ export async function pictures(names, wait = 15000) {
   return out;
 }
 
-// Logs of a raider or of an uploader. V2 cannot find an uploader by name, nor a raider on a Forever server (checked 2026-12-23),
-// only by ID. So `known` is the roster below, for links that hold a name.
-const ROWS = 'data { code title startTime endTime zone { name } }';
-export async function listLogs(ask, text, known = [], guilds = []) {
-  const at = text.match(/\/character\/([a-z]{2})\/([^/?#]+)\/([^/?#]+)/i)?.slice(1).map(x => { try { return decodeURIComponent(x).toLowerCase(); } catch { return x; } });
-  const user = text.match(/\/user\/(?:reports-list\/)?(\d+)/)?.[1], id = text.match(/\/character\/id\/(\d+)/)?.[1] || at && known.find(p => p.region.toLowerCase() === at[0] && p.server.toLowerCase().replace(/ /g, '-') === at[1] && p.name.toLowerCase() === at[2])?.id;
-  const part = text.match(/\/guild\/(?!id\/)([a-z]{2})\/([^/?#]+)\/([^/?#]+)/i)?.slice(1).map(x => { try { return decodeURIComponent(x).toLowerCase(); } catch { return x; } });
-  const guild = text.match(/\/guild\/(?:id|reports-list|calendar|rankings|progress)\/(\d+)/)?.[1] || part && guilds.find(g => g.region.toLowerCase() === part[0] && g.server.toLowerCase().replace(/ /g, '-') === part[1] && g.name.toLowerCase() === part[2])?.id;
-  let rows, name = text;
-  if (guild) {
-    const r = await ask(`query($id: Int) { guildData { guild(id: $id) { name } } reportData { reports(guildID: $id, limit: 100) { ${ROWS} } } }`, { id: +guild });
-    if (!r.guildData.guild) throw fail('nobody'); rows = r.reportData.reports?.data; name = r.guildData.guild.name;
-  } else if (user) rows = (await ask(`query($id: Int) { reportData { reports(userID: $id, limit: 100) { ${ROWS} } } }`, { id: +user })).reportData.reports?.data;
-  else {
-    if (!id) throw fail('nobody');
-    const c = (await ask(`query($id: Int) { characterData { character(id: $id) { name recentReports(limit: 100) { ${ROWS} } } } }`, { id: +id })).characterData.character;
-    if (!c) throw fail('nobody'); rows = c.recentReports?.data; name = c.name;
+// The logs of a guild. V2 knows a guild by its ID only (checked 2026-12-23), so a link with a name is looked up in the list of its server.
+// `guilds` is that list, for who has it already.
+export const FOREVER = [16, 17, 18, 19, 20]; // the regions with Forever servers
+const slug = s => s.toLowerCase().replace(/ /g, '-');
+async function findGuild(ask, [region, server, name]) {
+  const r = await ask(`{ worldData { ${FOREVER.map(n => `r${n}: region(id: ${n}) { slug servers(limit: 10) { data { id name guilds(limit: 100) { last_page } } } }`).join(' ')} } }`);
+  const s = Object.values(r.worldData).filter(g => g?.slug.toLowerCase() === region).flatMap(g => g.servers?.data || []).find(s => slug(s.name) === server);
+  for (let p = 1; s && p <= s.guilds.last_page; p += 8) {
+    const d = (await ask(`{ guildData { ${Array.from({ length: Math.min(8, s.guilds.last_page - p + 1) }, (_, i) => `p${i}: guilds(serverID: ${+s.id}, limit: 100, page: ${p + i}) { data { id name } }`).join(' ')} } }`)).guildData;
+    const g = Object.values(d).flatMap(x => x?.data || []).find(g => g.name?.toLowerCase() === name || slug(g.name || '') === name); if (g) return g.id;
   }
-  return { name: user ? 'Logs' : name, logs: (rows || []).filter(r => r?.zone).map(r => ({ code: r.code, title: r.title || '', zone: r.zone.name, date: r.startTime, end: r.endTime })).sort((a, b) => b.date - a.date) };
+}
+export async function listLogs(ask, text, guilds = []) {
+  const part = text.match(/\/guild\/(?!id\/)([a-z]{2})\/([^/?#]+)\/([^/?#]+)/i)?.slice(1).map(x => { try { return decodeURIComponent(x.replace(/\+/g, ' ')).toLowerCase(); } catch { return x.toLowerCase(); } });
+  const id = part ? guilds.find(g => g.region.toLowerCase() === part[0] && slug(g.server) === part[1] && (g.name.toLowerCase() === part[2] || slug(g.name) === part[2]))?.id || await findGuild(ask, part) : text.match(/\/guild\/(?:[a-z-]+\/)?(\d+)/)?.[1];
+  if (!id) throw fail('nobody');
+  let rows = [], name;
+  for (let page = 1, more = true; more && page <= 10; page++) {
+    const r = await ask('query($id: Int, $page: Int) { guildData { guild(id: $id) { name } } reportData { reports(guildID: $id, limit: 100, page: $page) { has_more_pages data { code title startTime endTime zone { name } } } } }', { id: +id, page });
+    if (!r.guildData.guild) throw fail('nobody'); name = r.guildData.guild.name; rows.push(...r.reportData.reports?.data || []); more = r.reportData.reports?.has_more_pages;
+  }
+  return { name, logs: rows.filter(r => r?.zone).map(r => ({ code: r.code, title: r.title || '', zone: r.zone.name, date: r.startTime, end: r.endTime })).sort((a, b) => b.date - a.date) };
 }
 
 export async function readLog(ask, code, say, stopped) {

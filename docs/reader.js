@@ -102,5 +102,33 @@ export async function reader(code, get, S) {
     }
     S.done++;
   }
+
+  // The buff list of a pull sometimes leaves a Blasted Lands buff out, but the raider's stats still hold it: 25 agility (Scorpok) or strength (R.O.I.D.S.),
+  // up to 32 for a hunter's agility. A pull counts when another one in the same gear, with the same buffs for that stat, is lower by exactly that.
+  // An elixir that gives the same 25 has to be in the list, so it cannot be mistaken for it. Checked on six raids: it found two raiders, both right.
+  const STAT = { 10669: ['agility', [17538, 11334]], 10667: ['strength', [16323, 11405]] }, BASE = ['strength', 'agility', 'stamina', 'intellect', 'spirit'], HR = 3600e3;
+  for (const p of Object.values(P)) {
+    p.quiet = [];
+    const own = combat.filter(e => e.sourceID === p.id && p.pull[e.fight]).sort((a, b) => a.timestamp - b.timestamp);
+    for (const b in STAT) {
+      const [s, same] = STAT[b], max = p.cls === 'Hunter' && s === 'agility' ? 32 : 27;
+      const l = own.map(e => {
+        const on = new Set(e.auras.map(a => a.ability)), k = on.has(20217) || on.has(25898) ? 1.1 : 1; // Blessing of Kings: all stats +10%
+        const other = same.filter(x => on.has(x)), food = e.auras.map(a => (a.name || '').replace(/ \(.*/, '')).filter(n => /of the Wild|Well Fed$/.test(n)).sort();
+        return { f: e.fight, t: e.timestamp, n: e[s] / k, all: BASE.map(x => e[x] / k), up: on.has(+b), other: other.length, key: JSON.stringify([e.gear.map(g => [g.id, g.permanentEnchant || 0]), other, food]) };
+      });
+      // All stats higher at once is a blessing, not an item
+      const above = (x, r) => x !== r && x.key === r.key && x.n - r.n >= 23.5 && x.n - r.n <= max && !x.all.every((v, i) => v > r.all[i] * 1.07);
+      const got = l.filter(x => !x.up && x.other && l.some(r => !r.up && above(x, r))), low = l.filter(x => !x.up && x.other && l.some(y => above(y, x)));
+      for (const x of got) x.up = true;
+      // A pull in between that says nothing either way belongs to the same item
+      const ends = (p.blast || []).filter(x => x[0] === +b && !x[2]).map(x => x[1]), up = l.filter(x => x.up);
+      for (let i = 1; i < up.length; i++) {
+        const [a, z] = [up[i - 1], up[i]], mid = l.slice(l.indexOf(a) + 1, l.indexOf(z));
+        if (mid.length && z.t - a.t < HR && !mid.some(x => low.includes(x)) && !ends.some(t => t > a.t && t < z.t)) got.push(...mid);
+      }
+      for (const x of got) p.quiet.push([+b, x.f]);
+    }
+  }
   return { P, ab, items, ench, fights, bosses };
 }

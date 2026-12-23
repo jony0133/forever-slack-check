@@ -1,0 +1,622 @@
+{
+const $ = s => document.querySelector(s), E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CLS = { Warrior: '#c69b6d', Paladin: '#f48cba', Hunter: '#aad372', Rogue: '#fff468', Priest: '#f0f0f0', Shaman: '#4a9bff', Mage: '#3fc7eb', Warlock: '#9a9bf0', Druid: '#ff8a2b' };
+const SLOT = ['Head', 'Neck', 'Shoulders', 'Shirt', 'Chest', 'Waist', 'Legs', 'Feet', 'Wrists', 'Hands', 'Finger', 'Finger', 'Trinket', 'Trinket', 'Back', 'Main hand', 'Off hand', 'Ranged', 'Tabard'];
+const KEY = { 0: 'head', 1: 'neck', 2: 'shoulder', 4: 'chest', 6: 'legs', 7: 'feet', 8: 'wrist', 9: 'hands', 14: 'back', 17: 'ranged' };
+const SHOW = [0, 1, 2, 14, 4, 8, 9, 5, 6, 7, 10, 11, 12, 13, 15, 16, 17];
+const unzip = a => { let p = 0; return new Set(a.map(v => p += v)); };
+// A raider or an item can be called "constructor". Without this, looking that up would find something.
+for (const o of [RULES, ...Object.values(RULES), GAME.ench, UI_ICONS]) if (o && Object.getPrototypeOf(o) === Object.prototype) Object.setPrototypeOf(o, null);
+const TWO = unzip(GAME.two), SHIELD = unzip(GAME.shield), HELD = unzip(GAME.held);
+const num = n => Math.round(n).toLocaleString('en-US'), clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const icon = (n, q = '') => /^[A-Za-z0-9+/=]+$/.test(ICONS[n] || '') ? `<img class="${q}" src="data:image/jpeg;base64,${ICONS[n]}" alt="">` : '<span class="noi"></span>';
+// Kept before anything is drawn, so "Save as file" can build a copy of this page with one raid inside.
+const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://assets.rpglogs.com; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">' + [...document.querySelectorAll('link[href^="https://fonts.g"]')].map(e => e.outerHTML).join('') + '<style id="css">' + $('#css').textContent + '</style>', body: $('#app').outerHTML + [...document.querySelectorAll('#tip,#side,#pop')].map(e => e.outerHTML).join('') };
+const SAVED = window.SAVED_RAID, WEB = SAVED ? null : window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
+// R is the raid being drawn. With several logs open, enchants use one of them (GEAR) and consumables all of them together (MIX).
+let RAIDS = [], GEAR = null, MIX = null;
+let R = null, ICONS = { ...UI_ICONS }, list = [], scope = 'boss', unused = false;
+
+// ---------- enchants ----------
+const keyOf = (i, item) => i === 15 ? (TWO.has(item) ? 'two' : 'one') : i === 16 ? (SHIELD.has(item) ? 'shield' : HELD.has(item) ? 'held' : 'offw') : KEY[i];
+function enchName(id, key) {
+  const g = GAME.ench[id];
+  if (!g) return R.ench[id] ? R.ench[id] : 'Unknown enchant ' + id;
+  const n = typeof g[1] === 'string' ? g[1] : g[1][{ two: 'weapon', one: 'weapon', offw: 'weapon', ranged: 'weapon' }[key] || key] || g[1]['*'] || Object.values(g[1])[0];
+  const short = n.replace(/^Enchant .*? - /, '');
+  return g[0].toLowerCase().includes(short.toLowerCase()) ? g[0] : `${short} (${g[0]})`;
+}
+const specOf = (p, f) => RULES.player[p.name] || (p.spec[f] ? p.cls + '-' + p.spec[f] : '');
+const specName = s => s.split('-')[1]?.replace(/([a-z])([A-Z])/g, '$1 $2') || '';
+// ok = fine, bad = missing or not the best, opt = may stay empty, none = cannot be enchanted. also = every spec the raider played.
+const fineFor = (spec, key, ench) => { const r = RULES.spec[spec]?.[key]; return !!r && (r[0].includes(ench) || r[1].includes(ench)); };
+function judge(slotIndex, item, ench, spec, also = []) {
+  const key = keyOf(slotIndex, item), rule = RULES.spec[spec];
+  if (!key) return { st: 'none' };
+  if (key === 'shoulder') return { st: ench ? 'ok' : 'opt', key, note: ench ? '' : RULES.shoulder };
+  if (rule && !rule[key]) return { st: ench ? 'ok' : 'none', key };
+  if (!rule) return ench ? { st: 'ok', key } : key === 'ranged' ? { st: 'none', key } : { st: 'bad', key, best: [] };
+  const [best] = rule[key];
+  if (ench && (key === 'head' || key === 'legs') && RULES.headLegsFine.includes(ench)) return { st: 'ok', key, best };
+  if (key === 'feet' && RULES.feetFine.includes(ench)) return { st: 'ok', key, best };
+  if (!ench) return best.length ? { st: 'bad', key, best } : { st: 'opt', key };
+  if ([spec, ...also].some(s => fineFor(s, key, ench)) || RULES.alwaysFine.includes(ench) || !GAME.ench[ench]) return { st: 'ok', key, best };
+  return { st: 'bad', key, best };
+}
+const played = p => [...new Set(Object.keys(p.pull).map(f => specOf(p, f)))];
+function issues(p) {
+  const m = new Map(), pulls = Object.entries(p.pull), also = played(p);
+  for (const [f, [set]] of pulls) p.sets[set].forEach((g, i) => {
+    if (!g) return;
+    const spec = specOf(p, f), j = judge(i, g[0], g[1], spec, also);
+    if (j.st !== 'bad') return;
+    const k = [i, g[0], g[1], j.st].join('|');
+    if (!m.has(k)) m.set(k, { i, item: g[0], ench: g[1], j, n: 0, spec: new Set() });
+    const o = m.get(k); o.n++; o.spec.add(specName(spec));
+  });
+  return [...m.values()].map(o => ({ ...o, all: pulls.length })).sort((a, b) => SHOW.indexOf(a.i) - SHOW.indexOf(b.i));
+}
+const specs = p => { const c = {}; for (const f in p.pull) { const s = specName(specOf(p, f)); if (s) c[s] = (c[s] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1]).map(x => x[0]); };
+const TRI = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 15.8 15H.2zM7 5.6v4.6h2V5.6zm0 5.9v1.9h2v-1.9z" fill-rule="evenodd"/></svg>';
+const specPic = (k, t = '') => { const n = E(t || k.replace(/^(\w+)-(.*)$/, (m, c) => specName(k) + ' ' + c)); return UI_ICONS[RULES.specIcons[k]] ? `<img class="si" src="${UI_ICONS[RULES.specIcons[k]]}" alt="${n}" title="${n}">` : '<span class="si"></span>'; };
+const specIcon = p => { const c = {}; for (const f in p.pull) { const x = specOf(p, f); if (x) c[x] = (c[x] || 0) + 1; } return specPic(Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || '', `${specs(p).join(' / ')} ${p.cls}`.trim()); };
+const mini = k => UI_ICONS[RULES.icons[k]] ? `<img class="mi" src="${UI_ICONS[RULES.icons[k]]}" alt="">` : '<span class="mi"></span>';
+const who = p => `<span class="nm">${E(p.name)}</span>`;
+const col = p => `--c:${CLS[p.cls] || '#ddd'}`;
+const Q = it => 'q' + Math.max(0, Math.min(5, +it[1] || 0)), itemOf = id => R.items[id] || ['Item ' + id, 1, 0, ''];
+const LOOK = o => o.j.st === 'bad' ? (o.ench ? 'low' : 'bad') : 'ok', RANK = { bad: 0, low: 1, ok: 2 };
+const onPulls = (n, all) => `<u>on </u>${n}/${all}<u> pulls</u>`;
+const pic = (html, look = '', q = '', over = '', tip = '') => `<span class="ib ${q} ${look}"${tip && ` data-tip="${tip}"`}>${html}${over}</span>`;
+const short = s => s.replace(/ \((?:[^()]|\([^()]*\))*\)$/, '');
+// Everything worn in each slot over all boss pulls, the item worn most first.
+function wornBy(p) {
+  const out = SLOT.map(() => new Map()), also = played(p);
+  for (const f in p.pull) p.sets[p.pull[f][0]].forEach((g, i) => {
+    if (!g || !out[i]) return;
+    const spec = specOf(p, f), j = judge(i, g[0], g[1], spec, also), k = [g[0], g[1], j.st === 'bad' ? 'bad' : 'ok'].join('|');
+    if (!out[i].has(k)) out[i].set(k, { i, item: g[0], ench: g[1], j, n: 0, spec: new Set(), note: new Set() });
+    const o = out[i].get(k);
+    o.n++; if (spec) o.spec.add(spec); if (j.note) o.note.add(j.note);
+  });
+  return out.map(m => [...m.values()].sort((a, b) => b.n - a.n || RANK[LOOK(a)] - RANK[LOOK(b)]));
+}
+const enchLine = o => o.ench ? enchName(o.ench, o.j.key) : ['bad', 'opt'].includes(o.j.st) ? 'No enchant' : '';
+// Tooltip for one slot. Items that share an enchant share the lines below their names.
+function slotTip(list, i, all, many, extra = '') {
+  const g = [];
+  for (const o of list) { const k = [LOOK(o), enchLine(o)].join('|'), l = g.at(-1); l?.k === k ? l.a.push(o) : g.push({ k, a: [o] }); }
+  return g.map(({ a }, n) => { const o = a[0], l = LOOK(o), e = enchLine(o);
+    const seen = x => list.length > 1 || x.n < all ? `<span class="np">${many && x.n < all ? [...x.spec].map(s => specPic(s)).join('') : ''}${onPulls(x.n, all)}</span>` : '';
+    const line = !e ? '' : l === 'bad' ? `<p class="o m r">${E(e)}</p>` : l === 'low' ? `<p class="o m a">Weaker: ${E(e)}</p>` : `<p class="o ${o.ench ? 'g">BIS' : 'dim">' + E(e)}</p>`;
+    return `<div class="grp">${a.map(x => { const it = itemOf(x.item); return `<p class="${Q(it)}"><b>${E(it[0] || 'Item ' + x.item)}</b>${seen(x)}</p>`; }).join('')}${line}${[...o.note].map(x => `<p class="o dim">${E(x)}</p>`).join('')}</div>`; }).join('') + extra;
+}
+// Missing enchants the same raider had in the other opened raids.
+function elsewhere(p) {
+  const l = RAIDS.filter(r => r !== R).map(r => { const q = r.players.find(x => x.name === p.name && x.cls === p.cls); return [r, q ? new Set(issues(q).filter(a => !a.ench).map(a => a.i)).size : 0]; }).filter(x => x[1]);
+  return l.length ? `<span class="oth" data-tip="${E('<b>No enchant in other raids</b>' + l.map(([r, n]) => `<p class="o">${E(raidName(r))}: ${n}</p>`).join(''))}">+${l.length}<span class="sr"> other raids with missing enchants</span></span>` : '';
+}
+const raidName = r => `${r.zone.replace(/^The /, '')}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+function drawEnchants() {
+  const rows = R.players.filter(p => Object.keys(p.pull).length).map(p => { const a = issues(p); return { p, w: wornBy(p), nb: new Set(a.map(x => x.i)).size }; })
+    .sort((a, b) => b.nb - a.nb || a.p.name.localeCompare(b.p.name));
+  const cols = SHOW.filter(i => (KEY[i] && i !== 2) || i === 15 || i === 16);
+  const cell = (r, i) => {
+    const all = r.w[i], dot = i === 17 && r.p.cls !== 'Hunter'; if (!all.length && dot) return '<span class="sl"><span class="dot"></span></span>'; if (!all.length) return '<span class="sl"></span>';
+    const hit = all.filter(o => o.j.st === 'bad').sort((a, b) => RANK[LOOK(a)] - RANK[LOOK(b)] || b.n - a.n).filter((o, k, a) => a.findIndex(x => x.item === o.item) === k);
+    const total = Object.keys(r.p.pull).length, 
+      // The hover lists only items with a warning. A slot without one shows just the item worn most, so BIS swaps stay out of it.
+      bad = all.filter(o => o.j.st === 'bad'), tip = E(bad.length ? slotTip(bad, i, total, specs(r.p).length > 1) : slotTip(all.slice(0, 1), i, all[0].n, false)), one = (o, l, k) => pic(icon(itemOf(o.item)[3]), l, Q(itemOf(o.item)), k && k < total ? `<span class="ct">${k}/${total}</span>` : '');
+    // Several items in this slot: all of them side by side, warnings first, each with its own tooltip.
+    const each = [...hit, ...all.filter(o => !hit.some(h => h.item === o.item))].filter((o, k, a) => a.findIndex(x => x.item === o.item) === k);
+    if (each.length > 1 && !dot) return `<span class="sl many"><span class="im">${each.map(o => { const same = all.filter(x => x.item === o.item), warn = hit.includes(o), n = same.filter(x => !warn || x.j.st === 'bad').reduce((t, x) => t + x.n, 0);
+      return pic(icon(itemOf(o.item)[3]), warn ? LOOK(o) : 'fine', Q(itemOf(o.item)), `<span class="ct">${n}<s>/${total}</s></span>`, E(slotTip(warn ? same.filter(x => x.j.st === 'bad') : same, i, total, specs(r.p).length > 1))); }).join('')}</span><span class="lb">${SLOT[i]}</span>${hit.length ? `<span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span>` : ''}</span>`;
+    if (!hit.length) return `<span class="sl" data-tip="${tip}">${dot ? '<span class="dot"></span>' : one(all[0], 'fine')}</span>`;
+    return `<span class="sl" data-tip="${tip}"><span class="im">${hit.slice(0, 1).map(o => one(o, LOOK(o), all.filter(x => x.item === o.item && x.j.st === 'bad').reduce((s, x) => s + x.n, 0))).join('')}</span><span class="lb">${SLOT[i]}</span><span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span></span>`;
+  };
+  // A column is as wide as its fullest slot needs.
+  const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set(r.w[i].map(o => o.item)).size)));
+  const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
+  $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh" aria-hidden="true"><span>Raider</span>${cols.map(i => `<span>${SLOT[i]}</span>`).join('')}</div>` +
+    rows.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
+    `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
+}
+const DOLL = { gl: [0, 1, 2, 14, 4, 3, 18, 8], gr: [9, 5, 6, 7, 10, 11, 12, 13], gw: [15, 16, 17] };
+function openGear(p) {
+  const w = wornBy(p), pulls = Object.keys(p.pull), all = pulls.length, a = issues(p), many = specs(p).length > 1, nb = new Set(a.map(x => x.i)).size;
+  const first = a[0]?.i ?? SHOW.find(i => w[i].length);
+  const temp = i => {
+    const has = pulls.filter(f => p.sets[p.pull[f][0]][i]), c = new Map();
+    for (const f of has) { const t = p.pull[f][i - 14]; if (RULES.stones[t]) c.set(t, (c.get(t) || 0) + 1); }
+    return [...c].map(([x, n]) => `<p class="o g">${E(RULES.stones[x][0])} on ${n} of ${has.length} pulls</p>`).join('');
+  };
+  const entry = (o, i, k, list) => { const it = itemOf(o.item), l = LOOK(o), e = enchLine(o);
+    return `<span class="en ${l}${o.j.st === 'opt' ? " opt" : ""} ${Q(it)}">${pic(icon(it[3]), l, Q(it))}<span><span class="n"><b>${E(it[0] || 'Item ' + o.item)}</b><i>${k ? '' : SLOT[i]}${list.length > 1 || o.n < all ? `<em>${onPulls(o.n, all)}</em>` : ''}</i></span>${e ? `<span class="e">${E(e)}</span>` : ''}</span></span>`; };
+  const slot = i => w[i].length ? `<button class="slot" data-slot="${i}" aria-current="${i === first}" aria-describedby="tip-${i}">${w[i].map((o, k, l) => entry(o, i, k, l)).join('')}</button>`
+    : i === 3 || i === 18 ? '' : `<div class="slot"><span class="en">${pic('', 'void')}<span class="dim">${SLOT[i]}, empty</span></span></div>`;
+  const part = k => `<div class="${k}">${DOLL[k].map(slot).join('')}</div>`;
+  const row = (l, n, hot) => `<div${hot && n ? ` class="${hot}"` : ''}><dt>${E(l)}</dt><dd>${E(n)}</dd></div>`;
+  const sc = {}; for (const f of pulls) { const s = specName(specOf(p, f)); if (s) sc[s] = (sc[s] || 0) + 1; }
+  open($('#side'), win(`<div>${who(p)}</div>${nb ? `<span class="warn" aria-label="${nb} warnings">${TRI}${nb}</span>` : ''}`, specIcon(p),
+    `<div class="doll">${part('gl')}${part('gr')}${part('gw')}<div class="gc"><span class="bg" aria-hidden="true">${specIcon(p)}</span><div class="tips">${w.map((l, i) => l.length ? `<div class="tip${i === first ? ' on' : ''}" id="tip-${i}">${slotTip(l, i, all, many, i === 15 || i === 16 ? temp(i) : '')}</div>` : '').join('')}</div>
+    <dl class="stats">${row('No enchant', new Set(a.filter(x => !x.ench).map(x => x.i)).size, 'hot')}${row('Not the best', new Set(a.filter(x => x.ench).map(x => x.i)).size, 'low')}${row('Boss pulls', all)}${many ? Object.entries(sc).sort((a, b) => b[1] - a[1]).map(([s, n]) => row(s, `${n}/${all}`)).join('') : ''}</dl></div></div>`, `style="${col(p)}"`));
+  fitDoll();
+}
+// Everything must fit without scrolling: long names are shortened first, then the rest shrinks.
+function fitDoll() {
+  const d = $('.doll'); if (!d) return; delete d.dataset.fit;
+  for (const n of [1, 2, 3, 4, 5]) { if (d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll(".gl,.gr,.gw")].every(c => c.scrollHeight <= c.clientHeight + 1)) return; d.dataset.fit = n; }
+}
+addEventListener('resize', fitDoll); document.fonts?.ready.then(fitDoll);
+function pickSlot(b) {
+  if (b.getAttribute('aria-current') === 'true') return;
+  for (const s of $('#side').querySelectorAll('.slot[data-slot]')) s.setAttribute('aria-current', s === b);
+  for (const t of $('#side').querySelectorAll('.tips .tip')) t.classList.toggle('on', t.id === 'tip-' + b.dataset.slot);
+}
+for (const ev of ['mouseover', 'focusin']) $('#side').addEventListener(ev, e => { const b = e.target.closest('.slot[data-slot]'); if (b && (ev === 'mouseover' || b.matches(':focus-visible'))) pickSlot(b); });
+
+
+// ---------- consumables ----------
+const isBoss = f => f[1] > 0, whereAt = id => { const b = R.fights.find(x => x[0] === id); return b ? b[2] + (isBoss(b) ? '' : ' (trash)') : 'Unknown fight'; };
+function fightName(id) {
+  const f = R.fights.find(f => f[0] == id); if (!f) return '';
+  if (!isBoss(f)) return f[2] + ' (trash)';
+  const same = R.fights.filter(x => x[1] === f[1]);
+  return f[2] + (same.length > 1 ? `, pull ${same.indexOf(f) + 1}` : '') + (f[3] ? '' : ' (wipe)');
+}
+const useName = id => RULES.prots[id]?.[0] || RULES.useNames[id] || R.ab[id]?.[0] || 'Spell ' + id, buffName = id => RULES.flasks[id]?.[0] || RULES.elixirs[id]?.[0] || RULES.buffNames[id] || R.ab[id]?.[0] || 'Buff ' + id;
+const buffRow = id => RULES.hidden.includes(+id) ? undefined : RULES.buffs.find(b => b[1].includes(+id) || b[2]?.test(R.ab[id]?.[0] || ''));
+function rowOf(id) {
+  id = +id; const n = R.ab[id]?.[0] || '';
+  for (const g of RULES.groups) for (const r of g.rows) if (r[1].includes(id)) return r;
+  if (RULES.blasted[id] || buffRow(id) || RULES.ignore.some(x => x.test(n))) return null;
+  for (const g of RULES.groups) for (const r of g.rows) if (r[2]?.test(n)) return r;
+  return 'other';
+}
+// A flask the pull list leaves out still counts when it later ran out: p.flask holds [id, from, to].
+const upBuffs = (p, f) => {
+  const s = new Set([...(p.pull[f][3] || []), ...(p.pull[f][4] || [])]), t = R.fights.find(x => x[0] == f)?.[4];
+  if (p.flask && ![...s].some(id => RULES.flasks[id])) { const k = p.flask.find(k => t >= k[1] && t <= k[2]); if (k) s.add(k[0]); }
+  return s;
+};
+const flasksOf = p => { const c = {}; for (const f in p.pull) for (const id of upBuffs(p, f)) if (RULES.flasks[id]) c[id] = (c[id] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+// Boss pulls an item was up on. The heading says how many pulls there were, so only a raider who missed some gets "/12".
+// An elixir the log never lists at any raider's pull: how many pulls it was up on is unknown.
+const noCount = id => RULES.elixirs[id] && !R.players.some(q => Object.values(q.pull).some(x => (x[3] || []).includes(+id)));
+const bossPulls = () => R.fights.filter(isBoss).length;
+const upHead = n => `Active out of ${n} ${n === 1 ? 'pull' : 'pulls'}`;
+const upOn = (n, of) => { const all = of === bossPulls() || RAIDS.length > 1; return `<span class="ct${all ? '' : ' of'}${n === of ? ' full' : ''}">${all ? n : n + '/' + of}</span>`; };
+// Every Blasted Lands item a raider used, in order: [buff id, fight, 'before' or 'during', boss pulls it was up on].
+// A buff that is up at a pull without having started in a fight was taken before it. When it is gone, on death or after
+// its hour, and then up again, that was another one. The same item cannot be used twice within an hour.
+const HOUR = 3600e3;
+function blastedOf(p) {
+  const at = new Map(R.fights.map(f => [f[0], f])), seen = [];
+  for (const f in p.pull) for (const id in RULES.blasted) seen.push([+id, at.get(+f)[4], (p.pull[f][3] || []).includes(+id) ? 'up' : 'not', +f]);
+  for (const x of p.blast || []) seen.push([x[0], x[1], x[2] ? 'start' : 'end', x[3]]);
+  // Raids read before starts and ends were kept only have the moment of use.
+  if (!p.blast) for (const u of p.uses) if (RULES.blasted[u[0]]) seen.push([u[0], at.get(u[1])[4] + u[2] * 1000, 'start', u[1]]);
+  const now = {}, last = {}, all = [];
+  const add = (id, t, f, how) => { all.push(now[id] = { id, t, f, how, on: new Set() }); if (how === 'during') last[id] = t; };
+  for (const [id, t, what, f] of seen.sort((a, b) => a[1] - b[1])) {
+    const cur = now[id], boss = f in p.pull;
+    if (what === 'start') { if (!(id in last) || t - last[id] > HOUR - 5000) add(id, t, f, 'during'); else if (!cur) now[id] = all.findLast(x => x.id === id); }
+    else if (what !== 'not' && (!cur || t - cur.t > HOUR + 5000)) add(id, t, f, 'before');
+    if (boss && now[id] && what !== 'not') now[id].on.add(f);
+    if (what === 'end' || what === 'not') delete now[id];
+  }
+  return all;
+}
+function drawConsumables() {
+  const P = [...R.players].sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name));
+  const boss = new Set(R.fights.filter(isBoss).map(f => f[0])), inScope = u => scope === 'all' || boss.has(u[1]) === (scope === 'boss');
+  const data = new Map(), names = new Map(), single = new Map();
+  // The row for one kind of bomb or juju. Kinds this page does not know yet keep the log's name and the general icon.
+  const one = (r, id) => { const n = RULES.singles[id]?.[0] || useName(id); RULES.icons[n] ??= RULES.icons[r[0]]; if (!single.has(n)) single.set(n, { of: r, row: [n, [+id], null, { ...r[3], each: 0 }] }); return single.get(n).row; };
+  for (const p of P) for (const u of p.uses) {
+    if (!inScope(u)) continue;
+    let r = rowOf(u[0]); if (!r) continue;
+    if (r === 'other') r = names.get(u[0]) || names.set(u[0], [useName(u[0]), [u[0]], null]).get(u[0]);
+    else if (r[3]?.each) r = one(r, u[0]);
+    if (!data.has(r)) data.set(r, new Map());
+    const m = data.get(r); if (!m.has(p.id)) m.set(p.id, { n: 0, pre: 0, hits: 0, sum: 0, kinds: {} });
+    const c = m.get(p.id); u[3] ? c.pre++ : c.n++; c.hits += u[4]; c.sum += u[5]; const kind = c.kinds[u[0]] ??= [0, 0]; kind[0]++; kind[1] += u[5]; (kind[2] ??= []).push([u[1], u[5]]);
+  }
+  const groups = [...RULES.groups, ...(names.size ? [{ name: 'Not sorted yet', color: '#9aa0b0', rows: [...names.values()] }] : [])];
+  const pulls = p => Object.keys(p.pull), art = k => UI_ICONS[RULES.icons[k]] ? mini(k).replace('class="mi" ', '') : icon('');
+  const tipOf = (n, p, l) => E(`<b>${E(n)}</b><p class="o" style="color:${CLS[p.cls] || '#ddd'}">${E(p.name)}</p>${l.map(x => `<p class="o">${x}</p>`).join('')}`);
+  const none = (n, p, of) => `<span class="cell">${pic('', 'void')}<span class="sr">not seen</span></span>`;
+  // Slaying potions: two small icons when a raider used both, else one normal one.
+  const side = (r, p) => {
+    const c = data.get(r)?.get(p.id); if (!c) return none(r[0], p);
+    const ids = [...new Set([...Object.keys(RULES.slayers), ...Object.keys(c.kinds)])].filter(id => c.kinds[id]), name = id => RULES.slayers[id]?.[0] || useName(id);
+    // Each potion lists the fights it was used in.
+    const l = ids.flatMap(id => { const on = new Map(); for (const [f] of c.kinds[id][2]) on.set(whereAt(f), (on.get(whereAt(f)) || 0) + 1);
+      return [...(ids.length > 1 ? [E(name(id))] : []), ...[...on].map(([b, n]) => `<span class="on">${E(b)}${n > 1 ? ' × ' + n : ''}</span>`)]; });
+    return `<span class="cell${ids.length > 1 ? ' duo' : ''}" data-tip="${tipOf(ids.length > 1 ? r[0] : name(ids[0]), p, l)}">${ids.map(id => pic(RULES.slayers[id] ? uiPic(RULES.slayers[id]) : icon(R.ab[id]?.[1]), '', '', `<span class="ct">${c.kinds[id][0]}</span>`)).join('')}</span>`; };
+  const use = (r, p) => { if (r[3]?.side) return side(r, p); const c = data.get(r)?.get(p.id), k = names.has(r[1][0]) && names.get(r[1][0]) === r ? 'Not sorted yet' : r[0]; if (!c) return none(r[0], p);
+    const own = k === 'Not sorted yet' && R.ab[r[1][0]]?.[1];
+    const l = [`${c.n + c.pre} used${c.pre ? `, ${c.pre} of them out of combat` : ''}`, ].filter(Boolean);
+    // Protection potions share a column: the icon is the one used most, the tooltip says which boss each one absorbed damage on.
+    const pots = r[3]?.sum && Object.entries(c.kinds).sort((a, b) => b[1][0] - a[1][0]);
+    if (pots) {
+      l.length = 0;
+      for (const [id, [n, , at]] of pots) {
+        if (pots.length > 1) l.push(`${n} × ${E(useName(id))}`);
+        const on = new Map(); for (const [f, sum] of at) { const k = whereAt(f); on.set(k, (on.get(k) || 0) + sum); }
+        for (const [b, sum] of on) l.push(`<span class="on">${E(b)}: ${sum ? num(sum) + ' absorbed' : 'nothing absorbed'}</span>`);
+      }
+    }
+    return `<span class="cell" data-tip="${tipOf(pots ? (pots.length > 1 ? 'Protection potions' : useName(pots[0][0])) : r[0], p, l)}">${pic(pots ? uiPic(RULES.prots[pots[0][0]]) : own && ICONS[own] ? icon(own) : art(k), '', '', `<span class="ct">${c.n + c.pre}</span>`)}</span>`; };
+  const flask = (p, n, of) => { const l = flasksOf(p); return !l.length ? cov('Flask', p, n, of) : `<span class="cell" data-tip="${tipOf(l.length > 1 ? 'Flasks' : buffName(l[0][0]), p, l.map(([id, k]) => `${l.length > 1 ? E(buffName(id)) + ': active' : 'Active'} on ${k} of ${of} boss pulls`))}">${pic(flaskPic(l[0][0]), '', '', upOn(n, of))}</span>`; };
+  // The same elixir sits in the same spot for every raider. Elixirs nobody combines may share a spot, so the row is no longer than the raider with the most elixirs needs.
+  let spotMap; const elixirSpots = () => {
+    if (spotMap) return spotMap;
+    const sets = P.map(p => new Set(pulls(p).flatMap(f => [...upBuffs(p, f)].filter(id => buffRow(id)?.[0] === 'Elixirs').map(String)))), uses = {};
+    for (const q of sets) for (const id of q) uses[id] = (uses[id] || 0) + 1;
+    const ids = Object.keys(uses).sort((a, b) => uses[b] - uses[a] || a - b), clash = new Map(ids.map(a => [a, ids.filter(b => b !== a && sets.some(q => q.has(a) && q.has(b)))]));
+    for (let size = Math.max(0, ...sets.map(q => q.size)); ; size++) {
+      const at = new Map(); let tries = 20000;
+      const place = i => { if (i === ids.length) return true;
+        for (let k = 0; k < size && tries-- > 0; k++) if (!clash.get(ids[i]).some(b => at.get(b) === k)) { at.set(ids[i], k); if (place(i + 1)) return true; at.delete(ids[i]); }
+        return false; };
+      if (place(0)) return spotMap = at;
+    }
+  };
+  // Several different items can be up at once here, so the tooltip lists each one.
+  const many = (b, p, n, of) => {
+    const c = {}; for (const f of pulls(p)) for (const id of upBuffs(p, f)) if (buffRow(id) === b) c[id] = (c[id] || 0) + 1;
+    const l = Object.entries(c).sort((x, y) => y[1] - x[1]); if (!l.length) return cov(b[0], p, n, of);
+    if (b[0] === 'Elixirs') {
+      // Every elixir is shown, each in its fixed spot. One the log never lists at a pull is only seen when it starts or ends in a fight, so it gets no number.
+      const at = elixirSpots(), row = []; for (const id of Object.keys(c)) row[at.get(id)] = id;
+      const spots = Array.from(row, id => id || null), top = spots.filter(Boolean);
+      const img = id => RULES.elixirs[id] ? uiPic(RULES.elixirs[id]) : art(b[0]);
+      return `<span class="cell duo row" data-tip="${tipOf(b[0], p, top.map(id => `${E(buffName(id))}: ${noCount(id) && c[id] < of ? 'used, but the log can’t show on how many pulls' : `${c[id]} of ${of} boss pulls`}`))}">${spots.map(id => id ? pic(img(id), '', '', noCount(id) && c[id] < of ? '' : upOn(c[id], of)) : '<span class="ib gap"></span>').join('')}</span>`;
+    }
+    const ct = upOn(n, of), ap = b[0] === 'Attack power' && RULES.ap.find(a => c[a[0]] || (a[0] === 17038 && l.some(([id]) => /Firewater$/.test(buffName(id)))));
+    return `<span class="cell" data-tip="${tipOf(b[0], p, l.map(([id, k]) => `${E(buffName(id))}: ${k} of ${of} boss pulls`))}">${pic(ap ? uiPic([ap[1], ap[2]]) : art(b[0]), '', '', ct)}</span>`;
+  };
+  const cov = (label, p, n, of) => !of ? '' : n ? `<span class="cell" data-tip="${tipOf(label, p, [`Active on ${n} of ${of} boss pulls`])}">${pic(art(label), '', '', upOn(n, of))}</span>` : none(label, p, of);
+  // One column per consumable: [label, icon key, cell for a raider, wide]
+  const misc = r => RULES.misc.includes(r[0]) || [...single.values()].some(x => x.row === r) || names.get(r[1][0]) === r;
+  const cats = groups.map(g => ({ name: g.name, color: g.color, cols: g.rows.flatMap(r => r[3]?.each ? [...single.values()].filter(x => x.of === r).map(x => x.row) : [r]).filter(r => data.has(r) && misc(r) === unused).map(r => [r[0], g.name === 'Not sorted yet' ? g.name : r[0], p => use(r, p)]) }));
+  // Each juju that was up at a boss pull, as its own column
+  const jujus = b => { const by = new Map(); for (const p of P) for (const f of pulls(p)) for (const id of upBuffs(p, f)) if (buffRow(id) === b) { const n = one(b, id)[0]; if (!by.has(n)) by.set(n, new Map()); by.get(n).set(p, (by.get(n).get(p) || new Set()).add(f)); }
+    return [...by].map(([n, m]) => [n, n, p => cov(n, p, m.get(p)?.size || 0, pulls(p).length)]); };
+  const buffs = RULES.buffs.flatMap(b => { if (RULES.misc.includes(b[0]) !== unused) return []; if (b[3]?.each) return jujus(b); const m = new Map(P.map(p => [p, pulls(p).filter(f => [...upBuffs(p, f)].some(id => buffRow(id) === b)).length])); return [...m.values()].some(Boolean) ? [[b[0], b[0], p => (b[0] === 'Flask' ? flask(p, m.get(p), pulls(p).length) : many(b, p, m.get(p), pulls(p).length))]] : []; });
+  const STONE = 'Weapon stone or oil';
+  const stone = p => {
+    const c = {}, hands = [[1, 15], [2, 16]], canHold = (f, i) => { const g = p.sets[p.pull[f][0]][i]; return g && (i === 15 || keyOf(16, g[0]) === 'offw'); };
+    const of = pulls(p).filter(f => hands.some(([, i]) => canHold(f, i))), on = of.filter(f => hands.some(([k]) => RULES.stones[p.pull[f][k]]));
+    for (const f of on) for (const [k] of hands) { const id = p.pull[f][k]; if (RULES.stones[id]) (c[id] ??= [0, 0, 0])[k]++, c[id][0]++; }
+    const l = Object.entries(c).sort((a, b) => b[1][0] - a[1][0]); if (!l.length) return cov(STONE, p, 0, of.length);
+    const have = k => pulls(p).filter(f => canHold(f, 14 + k)).length;
+    return `<span class="cell" data-tip="${tipOf(l.length > 1 ? 'Weapon stones and oils' : RULES.stones[l[0][0]][0], p, l.flatMap(([id, n]) => [1, 2].filter(k => n[k]).map(k => `${l.length > 1 ? E(RULES.stones[id][0]) + ', ' : ''}${k === 1 ? 'Main hand' : 'Off hand'}: ${n[k]} of ${have(k)} boss pulls`)))}">${pic(uiPic(RULES.stones[l[0][0]]), '', '', upOn(on.length, of.length))}</span>`;
+  };
+  if (scope !== 'trash') cats.push({ name: 'Active on boss pulls', up: 1, cols: [...buffs, ...(unused ? [] : [[STONE, STONE, stone]])] });
+  // One small icon per item used, out of the most a raider can use in a raid. Several raids together show one icon per item, with a number.
+  const used3 = new Map(P.map(p => [p, blastedOf(p)])), blasted = p => {
+    const l = used3.get(p), kinds = new Map(); for (const x of l) kinds.set(x.id, (kinds.get(x.id) || 0) + 1);
+    const lone = RAIDS.length < 2 && l.length <= RULES.blastedMax, img = id => uiPic(RULES.blasted[id]);
+    const icons = lone ? [...l.map(x => pic(img(x.id))), ...Array(RULES.blastedMax - l.length).fill(pic('', 'void'))] : [...kinds].map(([id, n]) => pic(img(id), '', '', `<span class="ct">${n}</span>`));
+    const tip = l.map(x => `${E(RULES.blasted[x.id][0])}<br><span class="on">${x.how === 'before' ? 'Used before' : 'Used on'} ${E(fightName(x.f))}${x.on.size ? `, up on ${x.on.size} boss pull${x.on.size > 1 ? 's' : ''}` : ''}</span>`);
+    return `<span class="cell duo three"${l.length ? ` data-tip="${tipOf(lone ? `${l.length} of ${RULES.blastedMax} used` : `${l.length} used`, p, tip)}"` : ''}>${icons.join('')}${l.length ? '' : '<span class="sr">not seen</span>'}</span>`;
+  };
+  if (!unused && [...used3.values()].some(l => l.length)) cats.splice(cats.findIndex(c => c.up) < 0 ? cats.length : cats.findIndex(c => c.up), 0, { name: 'Blasted Lands', color: '#82c99a', cols: [['Blasted Lands', 'Blasted Lands', blasted]] });
+  const shown = cats.filter(c => c.cols.length), flat = shown.flatMap(c => c.cols.map((x, i) => ({ x, st: (i ? '' : ' st') + (c.up ? ' up' : '') })));
+  const HEAD2 = { 'Bane potions': Object.values(RULES.slayers), 'Blasted Lands': [RULES.blasted[10667], RULES.blasted[10669]] }; // columns with two icons in the header
+  const at = $('#consumables .scroll'), pos = at ? [at.scrollLeft, at.scrollTop] : [0, 0];
+  $('#consumables').innerHTML = `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Fights">${[['boss', 'Bosses'], ['trash', 'Trash'], ['all', 'Overall']].map(([k, l]) => `<button data-scope="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div><button class="btn" id="unused" role="switch" aria-checked="${unused}"><i></i>Show misc</button><button class="btn" id="about">What the log can’t show</button></div></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name).replace(/^Protection potions$/, 'Protection<span class="wide"> potions</span>')}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}" aria-label="${E(x[0])}"><span>${RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  if (!flat.length) $('#consumables .scroll').innerHTML = `<div class="blank"><p>${unused ? 'No misc items used here' : 'Nothing used here'}.</p></div>`;
+  $('#consumables .scroll').scrollTo(...pos);
+}
+let hotTh = null;
+function lightColumns(th) {
+  if (th === hotTh) return; hotTh = th;
+  for (const x of document.querySelectorAll('.bag .hot')) x.classList.remove('hot');
+  if (!th) return;
+  for (const x of document.querySelectorAll('.bag .l,.bag .r')) x.classList.remove('l', 'r');
+  const [cats, cols] = th.closest('thead').rows; let from = [...cols.cells].indexOf(th), n = 1;
+  if (from < 0) { from = 0; for (const c of cats.cells) { if (c === th) break; if (!c.matches('.corner')) from += c.colSpan; } n = th.colSpan; }
+  th.classList.add('hot');
+  for (let i = from; i < from + n; i++) { const c = ['hot', ...(i === from ? ['l'] : []), ...(i === from + n - 1 ? ['r'] : [])]; cols.cells[i].classList.add(...c); for (const tr of th.closest('table').tBodies[0].rows) tr.cells[i + 1].classList.add(...c); }
+}
+document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') lightColumns(e.target.closest?.('.bag thead th:not(.corner)') || null); });
+document.documentElement.addEventListener('pointerleave', () => lightColumns(null));
+function openAbout() {
+  open($('#pop'), win('<div><h2>What the log can’t show</h2></div>', '', `<div class="db quest"><ul><li>Anything used between fights that leaves no buff, such as mana potions and runes. A Blasted Lands item that was used and lost again between two fights is not seen either.</li><li>An empty square is not proof that a buff was missing. The log leaves some out of its pull list, for example Flask of Natural Precision and Greater Mageblood Elixir. Those only show when they are applied or run out during a boss fight.</li><li>Weapon oils and stones are read at the pull, so time between pulls is unknown.</li><li>Gear is read at every boss pull. Gear worn only on trash is not in the log.</li></ul></div>`));
+}
+const uiPic = x => `<img src="${UI_ICONS[x[1]] || ''}" alt="${E(x[0])}">`, flaskPic = id => uiPic(RULES.flasks[id]);
+const abIcon = (id, k) => RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : /^inv_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
+function openUses(p) {
+  const by = new Map();
+  for (const u of p.uses) { if (!rowOf(u[0])) continue; if (!by.has(u[1])) by.set(u[1], []); by.get(u[1]).push(u); }
+  const up = {}, n = Object.keys(p.pull).length; for (const f in p.pull) for (const id of upBuffs(p, f)) if (buffRow(id) || RULES.blasted[id]) up[id] = (up[id] || 0) + 1;
+  open($('#side'), win(`<div>${who(p)}</div>`, specIcon(p), `<div class="db uses">
+  ${Object.keys(up).length ? `<h3>${upHead(n)}</h3><div class="buffs">${Object.entries(up).sort((a, b) => b[1] - a[1]).map(([id, k]) => `<p>${pic(abIcon(id, buffRow(id)?.[0]).replace('class="mi" ', ''), '', '', noCount(id) && k < n ? '' : `<span class="ct${k === n ? ' full' : ''}">${k}</span>`)}<span>${E(buffName(id))}</span></p>`).join('')}</div>` : ''}
+  <div class="fs">${[...by].sort((a, b) => a[0] - b[0]).map(([f, us]) => `<div class="fl"><h3>${E(fightName(f))}</h3>${us.sort((a, b) => (b[3] - a[3]) || a[2] - b[2]).map(u => { const r = rowOf(u[0]), o = r?.[3] || {}; return `<p><span class="t${u[3] ? ' pr' : ''}">${u[3] ? 'before' : clock(u[2])}</span>${abIcon(u[0], r?.[0])}<span>${E(useName(u[0]))}${o.hits && !o.tick ? ` <i class="dim">hit ${+u[4]}, ${num(u[5])} damage</i>` : u[5] && !/Rage/.test(useName(u[0])) ? ` <i class="dim">${num(u[5])}${o.sum ? ' absorbed' : ''}</i>` : ''}</span></p>`; }).join('')}</div>`).join('') || '<p class="dim">No item use in the log.</p>'}</div></div>`, `style="${col(p)}"`));
+}
+
+// ---------- panels ----------
+function open(d, html) { d.classList.remove('bye'); hideTip(); d.innerHTML = html; if (!d.open) d.showModal(); }
+function win(title, port, body, cls = '') { return `<div class="win${port ? '' : ' np'}">${port ? `<span class="port">${port}</span>` : ''}<div class="tt" ${cls}>${title}<button class="x" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2 12 12M12 2 2 12"/></svg></button></div>${body}</div>`; }
+function shut(d) { hideTip(); if (!d.open || d.classList.contains('bye')) return; d.classList.add('bye'); setTimeout(() => { d.close(); d.classList.remove('bye'); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 210); }
+for (const d of document.querySelectorAll('dialog')) {
+  d.addEventListener('close', () => hideTip()); d.addEventListener('cancel', e => { e.preventDefault(); shut(d); });
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('.x')) shut(d); });
+}
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') { const s = document.createElement('span'); s.className = 'noi ' + e.target.className; e.target.replaceWith(s); } }, true);
+
+// ---------- raids ----------
+const LS = 'raid-checker-local', mine = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
+const day = t => new Date(+t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+function valid(r) { return r?.v === 1 && /^[A-Za-z0-9]{16}$/.test(r.code) && Array.isArray(r.players) && r.players.length && Array.isArray(r.fights) && r.items && r.ab && r.ench && r.players.every(p => p.sets && p.pull && p.spec && Array.isArray(p.uses)); }
+function picker() {
+  const all = [...list, ...Object.values(mine()).filter(r => !list.some(l => l.code === r.code)).map(r => ({ code: r.code, zone: r.zone, date: r.date, local: 1 }))].sort((a, b) => b.date - a.date);
+  const s = $('#raid'); s.innerHTML = all.map(r => `<option value="${E(r.code)}">${E(r.zone)}, ${day(r.date)}${r.local ? ' (this browser)' : ''}</option>`).join('');
+  if (RAIDS.length > 1) s.insertAdjacentHTML('afterbegin', `<option value="">${RAIDS.length} raids together</option>`);
+  s.hidden = all.length < 2; if (R) s.value = RAIDS.length > 1 ? '' : R.code; return all;
+}
+// Several logs as one: fights and raiders get new numbers, a raider who was in more than one log becomes one row.
+function blend(rs) {
+  const m = { v: 1, code: rs[0].code, date: rs[0].date, zone: rs.length + ' raids', fights: [], players: [], ab: {}, items: {}, ench: {} }, by = new Map();
+  [...rs].sort((a, b) => a.date - b.date).forEach((r, k) => {
+    const id = f => f + k * 10000, at = t => t + k * 1e9;
+    for (const f of r.fights) m.fights.push([id(f[0]), f[1], f[2], f[3], at(f[4]), f[5]]);
+    for (const x of ['items', 'ench']) for (const i in r[x]) if (!m[x][i]?.[0]) m[x][i] = r[x][i];
+    for (const i in r.ab) if (!m.ab[i]?.[0]) m.ab[i] = r.ab[i];
+    for (const p of r.players) {
+      const key = p.name + '|' + p.cls; let o = by.get(key);
+      if (!o) { by.set(key, o = { id: by.size + 1, name: p.name, cls: p.cls, spec: {}, sets: [], pull: {}, uses: [], flask: [], blast: [] }); m.players.push(o); }
+      const n = o.sets.length; o.sets.push(...p.sets);
+      for (const f in p.pull) { const [s, ...rest] = p.pull[f]; o.pull[id(+f)] = [s + n, ...rest]; }
+      for (const f in p.spec) o.spec[id(+f)] = p.spec[f];
+      for (const u of p.uses) o.uses.push([u[0], id(u[1]), ...u.slice(2)]);
+      for (const x of p.blast || p.uses.filter(u => RULES.blasted[u[0]]).map(u => [u[0], r.fights.find(f => f[0] === u[1])[4] + u[2] * 1000, 1, u[1]])) o.blast.push([x[0], at(x[1]), x[2], id(x[3])]);
+      for (const x of p.flask || []) o.flask.push([x[0], at(x[1]), at(x[2])]);
+    }
+  });
+  return m;
+}
+function show(r) {
+  RAIDS = [].concat(r).sort((a, b) => b.date - a.date); GEAR = R = RAIDS[0]; MIX = RAIDS.length > 1 ? blend(RAIDS) : GEAR;
+  const b = R.fights.filter(isBoss), ids = new Set(b.map(f => f[1])), k = new Set(b.filter(f => f[3]).map(f => f[1]));
+  $('#sub').textContent = `${R.zone}, ${day(R.date)}. ${R.players.length} raiders, ${k.size} of ${Math.max(ids.size, RULES.bosses[R.zone] || 0)} bosses killed.`;
+  if (RAIDS.length > 1) $('#sub').textContent = `${RAIDS.length} raids, ${MIX.players.length} raiders, ${MIX.fights.filter(isBoss).length} boss pulls.`;
+  $('#log').href = 'https://forever.warcraftlogs.com/reports/' + encodeURIComponent(R.code); $('#log').hidden = RAIDS.length > 1; canSave().then(ok => $('#save').hidden = !ok);
+  $('#raid').value = RAIDS.length > 1 ? '' : R.code; drawEnchants(); R = MIX; drawConsumables(); tab();
+  // What the header needs: every boss of the raid, if it was killed and its picture.
+  BOT.raids = RAIDS.map(r => {
+    const b = r.fights.filter(isBoss), m = new Map(); for (const f of b) m.set(f[1], [f[2], !!(m.get(f[1])?.[1] || f[3] > 0), 'boss-' + (Object.values(RULES.bossList).flat().find(x => x[0] === f[1])?.[2] || f[1]), true]);
+    const l = (RULES.bossList[r.zone.replace(/^The /, '')] || []).map(([i, n, p]) => { const x = m.get(i); m.delete(i); return [n, !!x?.[1], 'boss-' + (p || i), !!x]; }); l.push(...m.values());
+    return { zone: r.zone.replace(/^The /, ''), date: r.date, n: r.players.length, bosses: l, pulls: b.length };
+  }); BOT.raids.all = MIX.players.length; dispatchEvent(new Event('raids'));
+}
+async function load(code) {
+  if (WEB) { try { const r = await WEB.ask(`raids/${code}.json`); addIcons({ icons: await WEB.ask(`raids/${code}.icons.json`).catch(() => ({})) }); show(r); } catch (e) { $('#sub').textContent = e.message; } return; }
+  const l = mine()[code], pics = list.some(x => x.code === code) ? fetch(`raids/${code}.icons.json`).then(r => r.json()).catch(() => ({})) : null;
+  try { const r = list.some(x => x.code === code) ? await (await fetch(`raids/${code}.json`)).json() : l; if (!valid(r)) throw 0; if (pics) ICONS = { ...ICONS, ...await pics }; addIcons(r); show(r); }
+  catch { $('#sub').textContent = 'This raid could not be loaded. Reload the page to try again.'; }
+}
+function addIcons(r) { ICONS = { ...ICONS, ...(r.icons || {}) }; }
+// ---------- save one raid as a single file ----------
+let dl; const canSave = () => SAVED ? Promise.resolve(false) : dl ??= window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve({ save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/html' })); a.download = filename; a.click(); } });
+async function savedPage() {
+  const [game, rules, pics, app, bot, css] = await Promise.all(['gamedata.js', 'rules.js', 'icons.js', 'app.js', 'bot.js', 'bot.css'].map(async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r.text(); }));
+  const icons = {}; for (const n of [...Object.values(MIX.items).map(i => i[3]), ...Object.values(MIX.ab).map(a => a[1])]) if (ICONS[n]) icons[n] = ICONS[n];
+  const raid = JSON.stringify(RAIDS.map(({ v, code, date, zone, fights, players, ab, items, ench }, i) => ({ v, code, date, zone, fights, players, ab, items, ench, ...(i ? {} : { icons }) }))).replace(/</g, '\\u003c');
+  const js = t => '<scr' + 'ipt>' + t.replace(/<\/(?=script)/gi, '<\\/') + '</scr' + 'ipt>';
+  return '<!DOCTYPE html>\n<html lang="en" class="wait"><head>' + SHELL.head + '<style>' + css + '</style><title>' + E(MIX.zone) + ', ' + day(MIX.date) + '</title></head><body>' + SHELL.body + [game, rules, pics, 'window.SAVED_RAID = ' + raid + ';', app, bot].map(js).join('\n') + '</body></html>';
+}
+async function saveFile(b) {
+  const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Save as file', 2500); };
+  try { const d = new Date(+MIX.date), n = x => String(x).padStart(2, '0'); await (await canSave()).save({ filename: `${MIX.zone.replace(/[^A-Za-z0-9]+/g, '-')}-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}.html`, data: await savedPage() }); say('Saved'); }
+  // Closing the save question is a choice, not an error, so the button stays as it is.
+  catch (e) { if (!['declined', 'rate_limited'].includes(e?.code)) say('Could not save'); }
+}
+function openAdd() {
+  open($('#pop'), win('<div><h2>Scan a log</h2></div>', '', `<div class="db quest">
+  <h3>Once</h3><p>Drag this button to your bookmarks bar. Ctrl+Shift+B shows the bar.</p>
+  <p class="bm"><a class="btn" id="bm" draggable="true" href="${E(bookmark)}">Scan with Forever Slackers</a></p>
+  <h3>For every log</h3>
+  <ol><li>Open the log on WarcraftLogs and click the bookmark.</li><li>After two or three minutes, click “Copy and open Forever Slackers”.</li><li>Click this page and press Ctrl+V. The raid opens.</li></ol>
+  <p id="msg" role="status"></p>
+  <details><summary>Dragging doesn’t work?</summary><p>Copy the bookmark address, add a bookmark for any page, then edit it and paste this as its address.</p><button class="btn" id="copy">Copy bookmark address</button></details>
+  <p class="fine">Works on a computer. The raid is kept in this browser only. “Save as file” makes a copy to send.</p></div>`));
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const player = id => R.players.find(p => p.id == id);
+  if (t.dataset.p) openGear(player(t.dataset.p));
+  else if (t.dataset.slot) pickSlot(t);
+  else if (t.dataset.cP) openUses(player(t.dataset.cP));
+  else if (t.dataset.gear) { GEAR = R = RAIDS[t.dataset.gear]; drawEnchants(); fade('#enchants .scroll'); }
+  else if (t.dataset.scope) { scope = t.dataset.scope; drawConsumables(); fade('#consumables'); }
+  else if (t.id === 'unused') { unused = !unused; drawConsumables(); fade('#consumables .scroll'); const b = $('#unused'); b.focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) b.classList.add(unused ? 'go-on' : 'go-off'); }
+  else if (t.id === 'add' || t.dataset.add) openAdd();
+  else if (t.id === 'save') saveFile(t);
+  else if (t.id === 'about') openAbout();
+  else if (t.id === 't-enchants' || t.id === 't-consumables') { history.replaceState(null, '', '#' + t.id.slice(2)); tab(); }
+  else if (t.id === 'copy') { try { await navigator.clipboard.writeText(bookmark); $('#msg').textContent = 'Bookmark address copied.'; } catch { $('#msg').textContent = 'The browser blocked copying.'; } }
+});
+// ---------- on your own computer: open logs by link or name ----------
+const LOCAL = !!window.LOCAL && !SAVED, FIELD = LOCAL || !!WEB, quest = (t, h) => open($('#pop'), win(`<div><h2>${t}</h2></div>`, '', `<div class="db quest">${h}</div>`));
+// What bot.js uses from here
+const listing = r => { const b = r.fights.filter(isBoss); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name) }; };
+const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED, music: false,
+  tri: TRI, quest,
+  countWarn: r => r.players.filter(p => Object.keys(p.pull).length).reduce((n, p) => n + new Set(issues(p).map(x => x.i)).size, 0),
+  raid: async code => WEB ? WEB.ask(`raids/${code}.json`) : list.some(x => x.code === code) || LOCAL ? (await fetch(`raids/${code}.json`)).json() : mine()[code],
+  imports: async () => { if (WEB) return WEB.ask('raids/index.json'); const l = await fetch('raids/index.json').then(r => r.json()).catch(() => []); return LOCAL ? l : [...l, ...Object.values(mine()).filter(r => valid(r) && !l.some(x => x.code === r.code)).map(listing)].sort((a, b) => b.date - a.date); },
+  open: async code => { if (FIELD) return readOne(code); await load(code); picker(); } };
+const ask = async (u, o) => { if (WEB) return WEB.ask(u); const r = await fetch(u, o).catch(() => null); if (!r) throw Error('The Forever Slackers program is not running. Start it again, then reload this page.'); const j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
+const LATEST = 'Latest raid', TOP = [['Onyxia’s Lair', /onyxia/i, 'zone-1001'], ['Barrow Deeps', /barrow/i, 'zone-3003'], ['Hyjal', /hyjal/i, 'zone-3002']], tilePic = n => `<img class="zi" src="${UI_ICONS[n] || ''}" alt="">`;
+let next = '', stop = null;
+function openKey(msg = '') {
+  if (WEB?.client()) {
+    quest('Sign in with WarcraftLogs', `${msg ? `<p id="msg" role="status">${E(msg)}</p>` : ''}<p>Forever Slackers reads the log with your own WarcraftLogs account. You sign in on their site, and Forever Slackers never sees your password.</p><button type="button" class="btn go" id="signin">Continue to WarcraftLogs</button><p class="fine">You come back here by yourself and the log opens.</p>${WEB.fixed ? '' : '<p class="fine">Did WarcraftLogs answer “invalid_client”? Then the client ID or its redirect URL is wrong. <button type="button" class="lnk" id="other">Use another client ID</button></p>'}`);
+    if (!WEB.fixed) $('#other').onclick = () => { WEB.setClient(null); openKey(); };
+    $('#signin').onclick = e => { e.target.disabled = true; WEB.signIn(next).catch(x => { e.target.disabled = false; quest('That did not work', `<p>${E(x.message)}</p>`); }); }; return $('#signin').focus();
+  }
+  if (WEB) {
+    quest('Set up signing in', `<p>Once, by the owner of this page. It has to be a new client: the one with a secret does not work here.</p><ol><li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Forever Slackers. Visitors see that name.</li><li>Use this redirect URL: <code>${E(WEB.home)}</code></li><li>Turn “Public Client” on, then click Create.</li><li>Paste the client ID here. There is no secret to paste.</li></ol><form id="webf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p>`); return $('#k').focus();
+  }
+  quest('Connect to WarcraftLogs', `<ol><li>Open <a href="https://forever.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Forever Slackers, use http://localhost as the redirect URL, and leave “Public Client” off.</li><li>Paste the client ID and secret here.</li></ol><form id="keyf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><label>Client secret<input class="in" id="k2" type="password" autocomplete="off"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p><p class="fine">They are saved on this computer only, and never in the page or in a file you save and send.</p>`); $('#k').focus();
+}
+async function find(text) {
+  text = text.trim(); if (!text) return $('#q').focus();
+  const codes = [...new Set([...text.matchAll(/reports\/(?:a:)?([A-Za-z0-9]{16})(?![A-Za-z0-9])/g)].map(m => m[1]))];
+  if (!codes.length && /^[A-Za-z0-9]{16}$/.test(text) && /\d/.test(text)) codes.push(text);
+  if (codes.length > 1) return quest('One log at a time', '<p>That is more than one log. Paste a single link.</p>');
+  if (codes.length) return readOne(codes[0]);
+  const link = /\/(user|character|guild)\//.test(text);
+  if (!link && isLink(text)) return quest('That is not a log link', '<p>A log link looks like forever.warcraftlogs.com/reports/ followed by 16 letters and numbers.</p>');
+  if (!link) { shut($('#pop')); $('#q').value = text; $('#q').focus(); return live(); }
+  quest('Looking for logs', `<p>Asking WarcraftLogs…</p>`);
+  try { const r = await ask('api/logs?' + new URLSearchParams({ text })); pick(r.name, r.logs); $('#pop .one')?.focus({ focusVisible: false }); }
+  catch (e) { e.message === 'nobody' ? quest('Not found', `<p>All guilds can be found, but only characters from logs opened here and from their guilds.</p><p>Paste a link to one of their logs instead.</p>`) : trouble(e, text); }
+}
+function trouble(e, again) { if (e.message === 'key' || /accept the client/.test(e.message)) { next = again; openKey(e.message === 'key' ? '' : e.message); } else quest('That did not work', `<p>${E(e.message)}</p>`); }
+// Players by name while typing, one group per server, like the search on WarcraftLogs. A pasted link opens by itself.
+const MIN = 3; let asking = 0, timer = 0, at = -1;
+const letters = t => t.replace(/[^\p{L}\p{N}]/gu, '').length, isLink = t => /^https?:|warcraftlogs\.com|\//i.test(t);
+function hideHits() { asking++; clearTimeout(timer); at = -1; if ($('#hits')?.matches(':popover-open')) $('#hits').hidePopover(); $('#q').setAttribute('aria-expanded', false); $('#q').removeAttribute('aria-activedescendant'); }
+function placeHits() {
+  const h = $('#hits'), q = $('#q').getBoundingClientRect(), up = q.top > innerHeight / 2, w = Math.min(innerWidth - 16, Math.max(q.width, 400));
+  h.classList.toggle('up', up);
+  Object.assign(h.style, { width: w + 'px', left: Math.max(8, Math.min(q.left, innerWidth - w - 8)) + 'px', top: up ? 'auto' : q.bottom + 6 + 'px', bottom: up ? innerHeight - q.top + 6 + 'px' : 'auto', maxHeight: Math.min(460, (up ? q.top : innerHeight - q.bottom) - 14) + 'px' });
+}
+function showHits(html) { const h = $('#hits'); h.innerHTML = html; placeHits(); if (!h.matches(':popover-open')) h.showPopover(); $('#q').setAttribute('aria-expanded', true); mark(h.querySelector('button') ? 0 : -1); }
+function mark(i) {
+  const l = [...document.querySelectorAll('#hits button')]; at = l.length ? (i + l.length) % l.length : -1;
+  l.forEach((b, k) => { b.classList.toggle('on', k === at); b.setAttribute('aria-selected', k === at); });
+  if (at >= 0) { $('#q').setAttribute('aria-activedescendant', l[at].id); if (at) l[at].scrollIntoView({ block: 'nearest' }); else $('#hits div').scrollTop = 0; }
+}
+function live() {
+  const text = $('#q').value.trim(), my = ++asking; clearTimeout(timer);
+  if (letters(text) < MIN || isLink(text)) return hideHits();
+  if (WEB) return showHits('<p>Paste a link here: a log, or a guild, character or uploader page on WarcraftLogs.</p>');
+  const slow = setTimeout(() => my === asking && !$('#hits').matches(':popover-open') && showHits('<p>Searching…</p>'), 500);
+  timer = setTimeout(async () => {
+    let l; try { l = await ask('api/find?' + new URLSearchParams({ text })); } catch (e) { if (my === asking) { hideHits(); trouble(e, text); } return; } finally { clearTimeout(slow); }
+    if (my !== asking || document.activeElement !== $('#q')) return;
+    // Guilds stand first. If a character fits the text better, only three of them do.
+    const { people: ps, guilds: gs } = l, gb = gs[0]?.rank ?? 9, pb = ps[0]?.rank ?? 9, g = gs.slice(0, pb < gb ? 3 : 8);
+    const on = {}; let n = 0; for (const p of ps) (on[p.region + ' - ' + p.server] ??= []).push(p);
+    showHits((g.length + ps.length ? `<div role="listbox" aria-label="Guilds and characters">${g.length ? `<section role="group" aria-label="Guilds"><h3>Guilds</h3>${g.map(x => `<button type="button" role="option" tabindex="-1" id="hit${n++}" data-guild="${+x.id}">${tilePic('inv_shirt_guildtabard_01')}<b>${E(x.name)}</b><span>${E(x.region + ' - ' + x.server)}</span></button>`).join('')}</section>` : ''}${Object.entries(on).map(([s, a]) => `<section role="group" aria-label="${E(s)}"><h3>${E(s)}</h3>${a.map(p => `<button type="button" role="option" tabindex="-1" id="hit${n++}" data-id="${+p.id}">${UI_ICONS['classicon_' + p.cls.toLowerCase()] ? tilePic('classicon_' + p.cls.toLowerCase()) : ''}<b style="--c:${CLS[p.cls] || '#ddd'}">${E(p.name)}</b><span>${E(p.guild)}</span></button>`).join('')}</section>`).join('')}</div>` : '<p>No guild has that name, and no character in logs opened here or in their guilds.</p>')
+      + `<p>Someone missing? <a href="https://forever.warcraftlogs.com/search/?term=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">Search on WarcraftLogs</a> and paste a link to their log.</p>`);
+    if (pb < gb && g.length) mark(g.length);
+  }, 140);
+}
+function choose(b) { hideHits(); find('https://forever.warcraftlogs.com/' + (b.dataset.guild ? 'guild/id/' + b.dataset.guild : 'character/id/' + b.dataset.id)); }
+if (FIELD) {
+  const q = $('#q'), h = $('#hits');
+  q.addEventListener('input', e => { const t = q.value; if (/reports\/(?:a:)?[A-Za-z0-9]{16}(?![A-Za-z0-9])/.test(t) || e.inputType === 'insertFromPaste' && (isLink(t) || /^\s*(?=\S*\d)[A-Za-z0-9]{16}\s*$/.test(t))) { hideHits(); find(t); } else live(); });
+  q.addEventListener('keydown', e => { const open = h.matches(':popover-open'); if (open && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); mark(at + (e.key === 'ArrowDown' ? 1 : -1)); } else if (open && e.key === 'Escape') { e.preventDefault(); hideHits(); } });
+  q.addEventListener('focus', live); q.addEventListener('blur', hideHits);
+  h.addEventListener('pointerdown', e => e.preventDefault()); h.addEventListener('mousedown', e => e.preventDefault());
+  h.addEventListener('pointermove', e => { const b = e.target.closest('button'); if (b && !b.classList.contains('on')) { const l = [...h.querySelectorAll('button')]; l.forEach(x => x.classList.toggle('on', x === b)); at = l.indexOf(b); } });
+  h.addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(b); });
+  addEventListener('resize', () => h.matches(':popover-open') && placeHits());
+}
+function pick(user, logs, z) {
+  const of = TOP.map(([, x]) => logs.filter(l => x.test(l.zone))); z ??= Math.max(0, of.findIndex(l => l[0] && l[0].date === Math.max(...of.flat().map(a => a.date))));
+  const newest = of.flat().sort((a, b) => b.date - a.date)[0];
+  quest(E(user), `<div class="zones" role="group" aria-label="Raid">${TOP.map(([n], i) => `<button class="btn" data-zone="${i}" aria-pressed="${i === z}">${tilePic(TOP[i][2])}<span>${n}</span><small>${of[i].length} ${of[i].length === 1 ? 'log' : 'logs'}</small></button>`).join('')}</div>
+  ${of[z].length ? `<div class="logs">${of[z].map(l => `<div><button type="button" class="one" data-code="${E(l.code)}">${tilePic(TOP[z][2])}<b>${day(l.date)}</b><span>${E(l.title)}</span><em>${l === newest ? LATEST : ''}</em></button></div>`).join('')}</div>` : `<p>${E(user)} has no logs for this raid.</p>`}`);
+  const d = $('#pop');
+  for (const b of d.querySelectorAll('[data-zone]')) b.onclick = () => { pick(user, logs, +b.dataset.zone); fade('#pop .logs, #pop .db > p'); $(`#pop [data-zone="${b.dataset.zone}"]`).focus(); };
+  for (const x of d.querySelectorAll('.one')) x.onclick = () => readOne(x.dataset.code);
+}
+// Reads a log that is not on this computer yet, then opens it.
+async function readOne(code) {
+  stop?.abort(); const my = stop = new AbortController(), have = list.some(l => l.code === code && l.done !== false);
+  if (!have) quest('Reading the log', `<p id="msg" role="status">Starting…</p><div class="track"><i></i></div><p class="fine">The log is kept ${WEB ? 'in this browser' : 'on this computer'}, so it opens at once next time.</p>`);
+  const box = $('#pop .track i'), bar = x => { if (box?.isConnected) box.style.transform = `scaleX(${x})`; }, say = t => { if (box?.isConnected) $('#msg').textContent = t; };
+  try {
+    if (!have && WEB) { await WEB.read(code, my.signal, j => { if (j.wait) say('WarcraftLogs asked for a short break. It goes on by itself.'); if (j.part != null) { bar(j.part); say(`${Math.round(j.part * 100)}% read`); } }); if (my.signal.aborted) return; list = await ask('raids/index.json'); }
+    else if (!have) {
+      const r = await fetch('api/read?code=' + code, { method: 'POST', signal: my.signal }).catch(e => { throw my.signal.aborted ? e : Error('The Forever Slackers program is not running. Start it again, then reload this page.'); });
+      if (!r.ok) throw Error((await r.json()).error);
+      const rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', ok = false;
+      for (let x; !(x = await rd.read()).done;) { const l = (buf += x.value).split('\n'); buf = l.pop();
+        for (const j of l.map(t => JSON.parse(t))) { if (j.error) throw Error(j.error); if (j.ready) ok = true; if (j.wait) say('WarcraftLogs asked for a short break. It goes on by itself.'); if (j.part != null) { bar(j.part); say(`${Math.round(j.part * 100)}% read`); } } }
+      if (!ok) throw Error('The connection was cut before the log was read. Try again.');
+      list = await ask('raids/index.json');
+    }
+    const [raid, icons] = await Promise.all([ask(`raids/${code}.json`), ask(`raids/${code}.icons.json`).catch(() => ({}))]);
+    if (!valid(raid)) throw Error('This log has no raid the checker can read.');
+    addIcons({ icons }); show(raid); picker(); WEB?.at(code); $('#q').value = ''; shut($('#pop')); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
+  } catch (e) { if (!my.signal.aborted) trouble(e, 'reports/' + code); }
+}
+$('#pop').addEventListener('close', () => { stop?.abort(); });
+document.addEventListener('submit', async e => {
+  if (e.target.id === 'find') { e.preventDefault(); const b = $('#hits button.on'); if (b && $('#hits').matches(':popover-open')) choose(b); else if (isLink($('#q').value)) find($('#q').value); else live(); }
+  if (e.target.id === 'webf') { e.preventDefault(); const id = $('#k').value.trim(); if (!/^[\w-]{8,80}$/.test(id)) return $('#msg').textContent = 'Paste the client ID exactly as WarcraftLogs shows it.'; WEB.setClient(id); openKey(); }
+  if (e.target.id === 'keyf') { e.preventDefault(); $('#msg').textContent = 'Checking with WarcraftLogs…';
+    try { await ask('api/key', { method: 'POST', body: JSON.stringify({ id: $('#k').value, secret: $('#k2').value }) }); const n = next; next = ''; n ? find(n) : shut($('#pop')); } catch (x) { $('#msg').textContent = x.message; } }
+});
+// Pasting copied raid data anywhere on the page opens that raid.
+function addRaid(text) {
+  let r; try { r = JSON.parse(text); } catch {}
+  if (!valid(r)) { if (!$('#msg')) openAdd(); $('#msg').textContent = 'That is not raid data. Click “Copy and open Forever Slackers” on the log first.'; return; }
+  const keep = x => { const m = mine(); m[r.code] = x; localStorage.setItem(LS, JSON.stringify(m)); };
+  try { keep(r); } catch { try { keep({ ...r, icons: undefined }); } catch {} } // full storage: keep it without pictures
+  addIcons(r); show(r); picker(); $('#raid').value = r.code; for (const d of document.querySelectorAll('dialog')) shut(d); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
+}
+if (!SAVED) document.addEventListener('paste', e => { const t = e.clipboardData?.getData('text'); if (!t || e.target.closest?.('input')) return; e.preventDefault(); if (FIELD && (WEB || t.length < 5000)) { $('#q').value = t.trim().slice(0, 300); find(t.slice(0, 5000)); } else addRaid(t); });
+document.addEventListener('click', e => { if (e.target.closest('#bm')) { e.preventDefault(); $('#msg').textContent = 'Drag it to the bookmarks bar, then click it there on a log.'; } });
+// One tooltip for the roster and the consumables. A mouse shows it on hover, a finger by tapping a consumable.
+function hideTip() { if (!tipOn) return; $('#tip').classList.remove('on'); tipOn = null; }
+// Always up and to the right of the pointer; it only flips to the other side where it would leave the screen.
+function placeTip(x, y) {
+  const d = $('#tip'), [w, h] = tipSize, fit = (v, max) => Math.max(6, Math.min(max - 6, v));
+  const left = x + 14 + w > innerWidth - 6 ? x - 14 - w : x + 14, top = y - 12 - h < 6 ? y + 20 : y - 12 - h;
+  d.style.transform = `translate(${fit(left, innerWidth - w)}px,${fit(top, innerHeight - h)}px)`;
+}
+let tipOn = null, tipSize = [0, 0], tipAt = null;
+function showTip(t, e) { if (t !== tipOn) { const d = $('#tip'); if (d.matches(':popover-open')) d.hidePopover(); d.showPopover(); /* above an open window */ d.innerHTML = t.dataset.tip; tipOn = t; tipSize = [$('#tip').offsetWidth, $('#tip').offsetHeight]; }
+  if (!tipAt) requestAnimationFrame(() => { placeTip(...tipAt); tipAt = null; }); tipAt = [e.clientX, e.clientY]; $('#tip').classList.add('on'); }
+document.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const t = e.target.closest?.('[data-tip]'); t ? showTip(t, e) : hideTip(); });
+document.addEventListener('click', e => { const t = e.target.closest('[data-tip]'); t && !t.closest('button') ? showTip(t, e) : hideTip(); });
+document.addEventListener('scroll', hideTip, true);
+// A list that is wider than the window can be dragged with the mouse. A thumb scrolls it by itself.
+{
+  let g = null, glide = 0; const eat = e => { e.preventDefault(); e.stopPropagation(); };
+  const wide = t => { const l = t.closest?.('.scroll'); return l && l.scrollWidth > l.clientWidth + 1 ? l : null; };
+  addEventListener('pointerover', e => { const l = e.target.closest?.('.scroll'); if (l && !g) l.classList.toggle('pan', !!wide(l) && e.pointerType === 'mouse'); }, true);
+  addEventListener('pointerdown', e => { cancelAnimationFrame(glide); g = null; const l = e.pointerType === 'mouse' && e.button === 0 && wide(e.target); if (!l) return;
+    const b = l.getBoundingClientRect(); if (e.clientX - b.left > l.clientWidth || e.clientY - b.top > l.clientHeight) return; // the scrollbars
+    g = { l, x: e.clientX, y: e.clientY, left: l.scrollLeft, top: l.scrollTop, on: false, v: 0, px: e.clientX, t: e.timeStamp }; }, true);
+  addEventListener('pointermove', e => { if (!g) return; if (!(e.buttons & 1)) { end(); return; }
+    const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.on) { if (Math.hypot(dx, dy) < 6) return; g.on = true; g.l.setPointerCapture?.(e.pointerId); g.l.classList.add('drag'); hideTip(); }
+    const dt = Math.max(1, e.timeStamp - g.t); g.v = .7 * (e.clientX - g.px) / dt + .3 * g.v; g.px = e.clientX; g.t = e.timeStamp;
+    g.l.scrollLeft = g.left - dx; g.l.scrollTop = g.top - dy; eat(e); }, true);
+  const end = e => { const d = g; g = null; if (!d?.on) return; d.l.classList.remove('drag');
+    addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 0); // letting go is not a click on a raider
+    if (!e || e.timeStamp - d.t > 60 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    let v = Math.max(-1.5, Math.min(1.5, d.v)), at = performance.now(), left = d.l.scrollLeft; const go = now => { const dt = now - at; at = now; d.l.scrollLeft = left -= v * dt; v *= .994 ** dt; if (Math.abs(v) > .03) glide = requestAnimationFrame(go); }; glide = requestAnimationFrame(go); };
+  addEventListener('pointerup', end, true); addEventListener('pointercancel', () => end(), true); addEventListener('wheel', () => cancelAnimationFrame(glide), { capture: true, passive: true });
+  addEventListener('dragstart', e => { if (wide(e.target)) e.preventDefault(); });
+}
+function fade(s) { $(s).animate?.([{ opacity: .35 }, { opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 260, easing: 'ease-out' }); }
+function tab() { const c = location.hash === '#consumables'; R = c ? MIX : GEAR; for (const [k, on] of [['enchants', !c], ['consumables', c]]) { $('#' + k).hidden = !on; $('#t-' + k).setAttribute('aria-selected', on); } $('#port').innerHTML = mini(c ? 'consumables' : 'enchants'); hideTip(); }
+addEventListener('hashchange', tab); $('#raid').addEventListener('change', async e => { if (!e.target.value) return; await load(e.target.value); picker(); WEB?.at(e.target.value); });
+// The bookmark holds the whole import script, without its comment lines.
+let bookmark = ''; if (!SAVED && !WEB) fetch('import/collect.js').then(r => r.text()).then(t => bookmark = 'javascript:' + encodeURIComponent('void ' + t.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n'))).catch(() => {});
+for (const k of ['enchants', 'consumables']) $('#t-' + k).insertAdjacentHTML('afterbegin', mini(k));
+tab();
+function blank() {
+  $('#sub').textContent = 'No raid loaded.';
+  for (const k of ['enchants', 'consumables']) $('#' + k).innerHTML = '<div class="blank"><h2>Check a raid</h2><p>Enchants and consumables for every raider, from one WarcraftLogs report.</p><button class="btn" data-add="1">Scan a log</button></div>';
+}
+if (WEB) { $('#find').hidden = false; $('#add').hidden = true; $('#q').placeholder = 'Paste a WarcraftLogs link'; $('#q').ariaLabel = 'WarcraftLogs link'; }
+else if (LOCAL) { $('#find').hidden = false; $('#add').hidden = true; ask('api/state').then(s => s.key || openKey()).catch(() => {}); } else $('#find').remove();
+if (SAVED) { $('#add').remove(); const l = [].concat(SAVED); if (l.length && l.every(valid)) { l.forEach(addIcons); show(l); } else $('#sub').textContent = 'This file is damaged.'; }
+else if (WEB) WEB.back.then(async b => {
+  list = await ask('raids/index.json'); const go = b.next || (WEB.log() && 'reports/' + WEB.log()); picker(); if (b.error) { next = b.next || ''; openKey(b.error); } else if (go) { if (document.readyState !== 'complete') await new Promise(ok => addEventListener('load', ok, { once: true })); dispatchEvent(new Event('opening')); return find(go); }
+  list.length ? await load(list[0].code) : blank(); picker(); if (!WEB.client()) openKey();
+});
+else fetch('raids/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(l => { list = l; const all = picker(); if (all.length) load(all[0].code); else blank(); });
+}

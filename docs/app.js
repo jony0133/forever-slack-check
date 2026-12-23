@@ -9,7 +9,7 @@ const unzip = a => { let p = 0; return new Set(a.map(v => p += v)); };
 for (const o of [RULES, ...Object.values(RULES), GAME.ench, UI_ICONS]) if (o && Object.getPrototypeOf(o) === Object.prototype) Object.setPrototypeOf(o, null);
 const TWO = unzip(GAME.two), SHIELD = unzip(GAME.shield), HELD = unzip(GAME.held);
 const num = n => Math.round(n).toLocaleString('en-US'), clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const icon = (n, q = '') => /^[A-Za-z0-9+/=]+$/.test(ICONS[n] || '') ? `<img class="${q}" src="data:image/jpeg;base64,${ICONS[n]}" alt="">` : '<span class="noi"></span>';
+const icon = (n, q = '') => window.EXAMPLE && R === EXAMPLE && UI_ICONS[n] ? `<img class="${q}" crossorigin="anonymous" src="${UI_ICONS[n]}" alt="">` : /^[A-Za-z0-9+/=]+$/.test(ICONS[n] || '') ? `<img class="${q}" src="data:image/jpeg;base64,${ICONS[n]}" alt="">` : '<span class="noi"></span>';
 // Kept before anything is drawn, so "Save as HTML" can build a copy of this page with one raid inside.
 const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://assets.rpglogs.com; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">' + [...document.querySelectorAll('link[href^="https://fonts.g"],link[rel=icon]')].map(e => e.outerHTML).join('') + '<style id="css">' + $('#css').textContent + '</style>', body: $('#app').outerHTML + [...document.querySelectorAll('#tip,#side,#pop')].map(e => e.outerHTML).join('') };
 const SAVED = window.SAVED_RAID, WEB = SAVED ? null : window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
@@ -105,7 +105,7 @@ function elsewhere(p) {
 const raidName = r => `${r.zone.replace(/^The /, '')}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 // Which raiders the list shows: everyone, or only those with a warning
 let onlyWarn = false;
-function drawEnchants() {
+function drawEnchants(to = $('#enchants')) {
   const rows = R.players.filter(p => Object.keys(p.pull).length).map(p => { const a = issues(p); return { p, w: wornBy(p), nb: new Set(a.map(x => x.i)).size }; })
     .sort((a, b) => b.nb - a.nb || a.p.name.localeCompare(b.p.name));
   const cols = SHOW.filter(i => (KEY[i] && i !== 2) || i === 15 || i === 16);
@@ -128,7 +128,7 @@ function drawEnchants() {
   const split = rows.some(r => r.nb) && rows.some(r => !r.nb), shown = split && onlyWarn ? rows.filter(r => r.nb) : rows;
   const tabs = split ? `<span class="flt" role="group" aria-label="Show"><i class="thumb"></i><button data-only="1" aria-pressed="${onlyWarn}" aria-label="Only raiders with warnings">${TRI}</button><button data-only="" aria-pressed="${!onlyWarn}">All</button></span>` : '';
   const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
-  $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh${split ? ' has' : ''}"><span class="r0"><span aria-hidden="true">Raider</span>${tabs}</span>${cols.map(i => `<span aria-hidden="true">${SLOT[i]}</span>`).join('')}</div>` +
+  to.innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh${split ? ' has' : ''}"><span class="r0"><span aria-hidden="true">Raider</span>${tabs}</span>${cols.map(i => `<span aria-hidden="true">${SLOT[i]}</span>`).join('')}</div>` +
     shown.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
     `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span><i class="dot ok"></i> BIS</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
 }
@@ -415,7 +415,7 @@ async function saveFile(b) {
   catch (e) { if (!['declined', 'rate_limited'].includes(e?.code)) say('Could not save'); }
 }
 function openAdd() {
-  open($('#pop'), win('<div><h2>Scan a log</h2></div>', '', `<div class="db quest">
+  open($('#pop'), win('<div><h2>Import</h2></div>', '', `<div class="db quest">
   <h3>Once</h3><p>Drag this button to your bookmarks bar. Ctrl+Shift+B shows the bar.</p>
   <p class="bm"><a class="btn" id="bm" draggable="true" href="${E(bookmark)}">Scan with Slack Check</a></p>
   <h3>For every log</h3>
@@ -444,6 +444,8 @@ const LOCAL = !!window.LOCAL && !SAVED, FIELD = LOCAL || !!WEB, quest = (t, h) =
 const listing = r => { const b = r.fights.filter(isBoss); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name) }; };
 const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED, music: false,
   tri: TRI, quest,
+  // Draws the example raid into `to`, with the same code as a real one
+  example: to => { const was = [R, RAIDS, onlyWarn]; try { R = EXAMPLE; RAIDS = [R]; onlyWarn = false; drawEnchants(to); } finally { [R, RAIDS, onlyWarn] = was; } },
   countWarn: r => r.players.filter(p => Object.keys(p.pull).length).reduce((n, p) => n + new Set(issues(p).map(x => x.i)).size, 0),
   // The raiders of a log with their spec, in the colour of their class. A name opens the raider's own page on WarcraftLogs.
   roster: async code => {
@@ -483,13 +485,13 @@ async function find(text) {
   catch (e) { e.message === 'nobody' ? quest('Guild not found', '<p>WarcraftLogs has no guild for that link. Check the link, or paste one of its logs.</p>') : trouble(e, text); }
 }
 function trouble(e, again) { if (e.message === 'key' || /accept the client/.test(e.message)) { next = again; openKey(e.message === 'key' ? '' : e.message); } else quest('That did not work', `<p>${E(e.message)}</p>`); }
-// Guilds by name while typing, on your own computer only. A pasted link opens by itself.
+// Guilds by name while typing, on your own computer only. A link waits for the button or Enter.
 const MIN = 3; let asking = 0, timer = 0, at = -1;
 const letters = t => t.replace(/[^\p{L}\p{N}]/gu, '').length, isLink = t => /^https?:|warcraftlogs\.com|\//i.test(t);
 addEventListener('pageshow', e => { if (e.persisted && $('#signin')) $('#signin').disabled = false; }); // back from WarcraftLogs without signing in
-// A pasted link opens by itself. The button is there to start it again, if its window was closed.
+// Nothing opens before the button or Enter, also after pasting.
 const isLog = t => isLink(t) || /^(?=\S*\d)[A-Za-z0-9]{16}$/.test(t);
-function goBtn() { const g = $('#go'), on = isLog($('#q').value.trim()); if (on) g.textContent = /\/guild\//.test($('#q').value) ? 'Find raids' : 'Scan log'; if (g.hidden !== on) return; g.hidden = !on; if (on) fade('#go'); }
+function goBtn() { const g = $('#go'), on = isLog($('#q').value.trim()); if (on) g.textContent = /\/guild\//.test($('#q').value) ? 'Find raids' : 'Import'; if (g.hidden !== on) return; g.hidden = !on; if (on) fade('#go'); }
 function hideHits() { asking++; clearTimeout(timer); at = -1; if ($('#hits')?.matches(':popover-open')) $('#hits').hidePopover(); $('#q').setAttribute('aria-expanded', false); $('#q').removeAttribute('aria-activedescendant'); }
 function placeHits() {
   const h = $('#hits'), q = $('#q').getBoundingClientRect(), up = q.top > innerHeight / 2, w = Math.min(innerWidth - 16, Math.max(q.width, 400));
@@ -517,7 +519,7 @@ function choose(b) { hideHits(); find('https://forever.warcraftlogs.com/guild/id
 if (FIELD) {
   const q = $('#q'), h = $('#hits');
   $('#pop').addEventListener('close', goBtn);
-  q.addEventListener('input', e => { const t = q.value; goBtn(); if (/reports\/(?:a:)?[A-Za-z0-9]{16}(?![A-Za-z0-9])/.test(t) || e.inputType === 'insertFromPaste' && (isLink(t) || /^\s*(?=\S*\d)[A-Za-z0-9]{16}\s*$/.test(t))) { hideHits(); find(t); } else live(); });
+  q.addEventListener('input', () => { const t = q.value; goBtn(); isLog(t.trim()) ? hideHits() : live(); });
   q.addEventListener('keydown', e => { const open = h.matches(':popover-open'); if (open && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); mark(at + (e.key === 'ArrowDown' ? 1 : -1)); } else if (open && e.key === 'Escape') { e.preventDefault(); hideHits(); } });
   q.addEventListener('focus', live); q.addEventListener('blur', hideHits);
   h.addEventListener('pointerdown', e => e.preventDefault()); h.addEventListener('mousedown', e => e.preventDefault());
@@ -602,7 +604,7 @@ function addRaid(text) {
   try { keep(r); } catch { try { keep({ ...r, icons: undefined }); } catch {} } // full storage: keep it without pictures
   addIcons(r); show(r); picker(); $('#raid').value = r.code; for (const d of document.querySelectorAll('dialog')) shut(d); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
 }
-if (!SAVED) document.addEventListener('paste', e => { const t = e.clipboardData?.getData('text'); if (!t || e.target.closest?.('input')) return; e.preventDefault(); if (FIELD && (WEB || t.length < 5000)) { if (!isLink(t)) BOT.home?.(); $('#q').value = t.trim().slice(0, 300); find(t.slice(0, 5000)); } else addRaid(t); });
+if (!SAVED) document.addEventListener('paste', e => { const t = e.clipboardData?.getData('text'); if (!t || e.target.closest?.('input')) return; e.preventDefault(); if (FIELD && (WEB || t.length < 5000)) { shut($('#pop')); BOT.home?.(); const q = $('#q'); q.value = t.trim().slice(0, 300); q.focus(); q.dispatchEvent(new Event('input', { bubbles: true })); } else addRaid(t); });
 document.addEventListener('click', e => { if (e.target.closest('#bm')) { e.preventDefault(); $('#msg').textContent = 'Drag it to the bookmarks bar, then click it there on a log.'; } });
 // One tooltip for the roster and the consumables. A mouse shows it on hover, a finger by tapping a consumable.
 function hideTip() { if (!tipOn) return; $('#tip').classList.remove('on'); tipOn = null; }
@@ -646,7 +648,7 @@ for (const k of ['enchants', 'consumables']) $('#t-' + k).insertAdjacentHTML('af
 tab();
 function blank() {
   $('#sub').textContent = 'No raid loaded.';
-  for (const k of ['enchants', 'consumables']) $('#' + k).innerHTML = '<div class="blank"><h2>Check a raid</h2><p>Enchants and consumables for every raider, from one WarcraftLogs report.</p><button class="btn" data-add="1">Scan a log</button></div>';
+  for (const k of ['enchants', 'consumables']) $('#' + k).innerHTML = '<div class="blank"><h2>Check a raid</h2><p>Enchants and consumables for every raider, from one WarcraftLogs report.</p><button class="btn" data-add="1">Import</button></div>';
 }
 if (WEB) { $('#find').hidden = false; $('#add').hidden = true; }
 else if (LOCAL) { $('#find').hidden = false; $('#add').hidden = true; ask('api/state').then(s => s.key || openKey()).catch(() => {}); } else $('#find').remove();

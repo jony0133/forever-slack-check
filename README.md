@@ -34,6 +34,7 @@ To run it on your own computer: `npx http-server docs -p 8850`, with `http://127
 | `read.js`, `reader.js` | Read a report and turn it into one raid |
 | `check.js` | Lets only clean data through before anything is stored or shown |
 | `gamedata.js`, `icons.js` | Names of enchants, and the addresses of pictures |
+| `example.js` | The example raid on the start page, with made-up names |
 
 Test the check with `node --test tests/*.mjs`.
 
@@ -43,4 +44,4 @@ A log does not record everything. Something shown as missing was not seen in the
 
 ## Not affiliated
 
-This is a free fan project. It is not made or endorsed by Blizzard Entertainment, WarcraftLogs or Wowhead. World of Warcraft names and pictures belong to Blizzard Entertainment. The pictures are not in this repository, the page loads them from WarcraftLogs' image server. The licence covers the code only.
+This is a free fan project. It is not made or endorsed by Blizzard Entertainment, WarcraftLogs or Wowhead. World of Warcraft names and pictures belong to Blizzard Entertainment. The game pictures are not in this repository, the page loads them from WarcraftLogs' image server. The licence covers the code only.

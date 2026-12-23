@@ -48,7 +48,15 @@ const title = tt.querySelector('div');
   const hero = el('hero'), find = $(FIELD ? '#find' : '#add') || el('none'), old = el('old'); hero3 = hero; body3.append(hero); const line = el('line3', 'did bro even flask..?'); const does = el('does3', 'Checks enchants and consumables for the whole raid'), peak = document.createElement('span'); peak.className = 'peak3'; peak.setAttribute('aria-hidden', 'true');
   peak.innerHTML = [RULES.icons.enchants, RULES.icons.consumables].map(i => `<img src="${UI_ICONS[i]}" alt="">`).join(''); find.append(peak);
   // The start page is one window: the name in its header, the link field below
-  const one = el('one3'), hd = el('hd3'), nm = document.createElement('div'), bd = el('bd3'), ft = el('ft3'); nm.append(h1, line); hd.append(face, nm); ft.append(does, old); bd.append(find, ft); one.append(hd, bd); hero.append(one); body3.classList.add('start');
+  const one = el('one3'), hd = el('hd3'), nm = document.createElement('div'), bd = el('bd3'), ft = el('ft3'); nm.append(h1, line); hd.append(face, nm); ft.append(does, old); bd.append(find, ft); one.append(hd, bd); hero.append(one);
+  // Below it, dimmed: what a checked raid looks like. In a shadow root, so its ids and buttons stay apart from the real ones.
+  if (window.EXAMPLE && BOT.example) {
+    const ex = el('ex3'), root = ex.attachShadow({ mode: 'open' }), r = { ...EXAMPLE, bosses: [['', 1]] }; ex.inert = true; ex.setAttribute('aria-hidden', 'true');
+    root.innerHTML = `<div class="b3 exb"><div id="app"><main class="win"><header class="tt"><div class="raids"><div class="cards"><div class="rd">${face4(r)}<div class="what"><strong>${X(r.zone)}<time>${day3(r)}</time></strong><span class="ln">${pips(r)}</span></div></div></div></div></header><section id="enchants"></section></main></div></div>`;
+    root.prepend(...[...document.querySelectorAll('#css, link[href$="bot.css"]')].map(e => e.cloneNode(true))); BOT.example(root.querySelector('#enchants')); hero.append(ex);
+    // A copy the browser kept from showing the picture elsewhere is refused when it is asked for this way. Then it is shown the plain way.
+    for (const i of root.querySelectorAll('img[crossorigin]')) i.onerror = () => { i.onerror = null; i.removeAttribute('crossorigin'); i.src = i.src; };
+  } body3.classList.add('start');
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches, ease = 'cubic-bezier(.55,0,.15,1)';
   const show3 = (e, from, ms, delay) => !still && e.animate([from, {}], { duration: ms, delay, easing: ease, fill: 'backwards' });
   // Leaves the raid. It stays under previous imports.
@@ -94,7 +102,7 @@ const title = tt.querySelector('div');
   async function saved3() {
     const all = await BOT.imports(), rows = every(all); let shown = '';
     quest('Previous imports', '<input type="text" class="sq3" placeholder="Raid, date, character or uploader" aria-label="Search previous imports" role="combobox" aria-expanded="true" aria-controls="sl3" autocomplete="off" spellcheck="false"><div class="sl3" id="sl3" role="listbox" aria-label="Previous imports"></div>');
-    const q = $('#pop .sq3'), box3 = $('#pop .sl3'), bars = () => [...box3.querySelectorAll('.bar3')]; let hits = [], on3 = 0, keys = 0, opened = false;
+    const q = $('#pop .sq3'), box3 = $('#pop .sl3'), bars = () => [...box3.querySelectorAll('.bar3')]; let hits = [], on3 = -1, keys = 0, mouse3 = false, opened = false;
     // The roster shows while the raider count or the roster itself is pointed at, so its names can be clicked. It closes at once, without a delay. It is read when a log is picked, so it is there at once.
     const ro = el('ro4'); ro.popover = 'manual'; $('#pop').append(ro); let roOf = null;
     const ros3 = b => { const c = b?.dataset.code; return c && (rosters[c] ||= BOT.roster(c).catch(() => { delete rosters[c]; return ''; })); };
@@ -106,21 +114,25 @@ const title = tt.querySelector('div');
       ro.style.left = Math.max(8, Math.min(innerWidth - 8 - w, x)) + 'px'; ro.style.top = (below + hh <= innerHeight - 8 ? below : at.top - 7 - hh >= 8 ? at.top - 7 - hh : Math.max(8, innerHeight - 8 - hh)) + 'px';
       if (!still) ro.animate([{ opacity: 0 }, { opacity: 1 }], 140);
     }
-    ro.onpointerleave = roLeave;
+    ro.onpointerleave = e => { roLeave(e); rest3(e); };
     $('#pop').addEventListener('close', roOff, { once: true });
     // Right click on a log, or hold it with a finger: a menu with Delete. The Delete key opens it too, then Enter deletes.
     const mn = el('mn3', '<button type="button">Delete</button>'), mb3 = mn.firstChild; mn.popover = 'manual'; $('#pop').append(mn); let mnOf = null, eat = false, hold = 0;
-    const mnOff = () => { if (mn.matches(':popover-open')) mn.hidePopover(); mnOf = null; };
-    const mnOn = (b, x, y) => { sel3(bars().indexOf(b)); roOff(); mnOf = b; mb3.disabled = false; mb3.textContent = 'Delete'; mn.showPopover(); const w = mn.offsetWidth, h = mn.offsetHeight;
+    const mnOff = () => { const was = mnOf; if (mn.matches(':popover-open')) mn.hidePopover(); mnOf = null; if (was) rest3(); };
+    const mnOn = (b, x, y) => { if (b.disabled) return; sel3(bars().indexOf(b)); roOff(); mnOf = b; mb3.disabled = false; mb3.textContent = 'Delete'; mn.showPopover(); const w = mn.offsetWidth, h = mn.offsetHeight;
       mn.style.left = Math.max(8, Math.min(innerWidth - 8 - w, x)) + 'px'; mn.style.top = (y + h > innerHeight - 8 ? y - h : y) + 'px'; if (!still) mn.animate([{ opacity: 0 }, { opacity: 1 }], 110); };
     mb3.onclick = () => del3(mnOf);
-    const sel3 = n => { on3 = n; bars().forEach((b, i) => { b.classList.toggle('on', i === n); b.setAttribute('aria-selected', i === n); }); q.setAttribute('aria-activedescendant', 'im' + n); ros3(bars()[n]); };
+    // The raid that is open now is grey and cannot be picked again
+    const open3 = r => !body3.classList.contains('start') && r.code === sel.value;
+    const sel3 = n => { if (bars()[n]?.disabled) n = -1; on3 = n; bars().forEach((b, i) => { b.classList.toggle('on', i === n); b.setAttribute('aria-selected', i === n); }); if (n < 0) return q.removeAttribute('aria-activedescendant'); q.setAttribute('aria-activedescendant', 'im' + n); ros3(bars()[n]); };
+    // The mouse only lights the bar it is on. Not while the bar's own menu or list of raiders is open.
+    const rest3 = e => { if (mouse3 && e?.pointerType !== 'touch' && !mnOf && !roOf) sel3(bars().findIndex(b => b.parentNode.matches(':hover'))); };
     const draw = same => { const t = flat(q.value), w = t.split(/\s+/).filter(Boolean); let month = '', no = 0;
       const hit = rows.filter(r => { const n = (r.names || []).map(flat); return w.every(x => r.meta.includes(x) || n.some(y => y.includes(x))); });
       hits = hit; const html = hit.map(r => { const m = r.at.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), head = m === month ? '' : `<h3>${m}</h3>`; month = m;
         const all3 = Math.max(RULES.bossList[r.zone]?.length || 0, (r.bosses || []).length, r.kills);
-        return `${head}<div class="im3" role="presentation"><button type="button" class="bar3 ${PICS[r.zone.replace(/^The /, '')] || ''}" role="option" tabindex="-1" id="im${no++}" data-code="${X(r.code)}"><span class="d3">${when(r.at)}</span><span class="n3">${X(r.zone)}<small class="s3">${all3 && r.kills >= all3 ? 'Full clear' : `${r.kills}/${all3} ${all3 === 1 ? 'boss' : 'bosses'}`}</small></span><span class="ppl" aria-label="${r.players} raiders"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="2.900"/><path d="M2.500 14c.3-3.300 2.500-5 5.500-5s5.200 1.700 5.500 5z"/></svg>${r.players}</span><span class="w3">${warn3(r.code)}</span>${r.by ? `<span class="u3"><small>Uploader</small>${X(r.by)}</span>` : ''}${raidPics(r)}</button></div>`; }).join('') || '<p>No import matches that.</p>';
-      if (html !== shown) { roOff(); mnOff(); box3.innerHTML = shown = html; sel3(0); box3.scrollTop = 0; if (same === true); else if (opened) show3(box3, { opacity: .35 }, 200, 0); else [...box3.children].slice(0, 14).forEach((e, i) => show3(e, { opacity: 0, translate: '90px 0' }, 380, 60 + i * 28)); opened = true; } };
+        return `${head}<div class="im3" role="presentation"><button type="button" class="bar3 ${PICS[r.zone.replace(/^The /, '')] || ''}"${open3(r) ? ' disabled' : ''} role="option" tabindex="-1" id="im${no++}" data-code="${X(r.code)}"><span class="d3">${when(r.at)}</span><span class="n3">${X(r.zone)}<small class="s3">${all3 && r.kills >= all3 ? 'Full clear' : `${r.kills}/${all3} ${all3 === 1 ? 'boss' : 'bosses'}`}</small></span><span class="ppl" aria-label="${r.players} raiders"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="2.900"/><path d="M2.500 14c.3-3.300 2.500-5 5.500-5s5.200 1.700 5.500 5z"/></svg>${r.players}</span><span class="w3">${warn3(r.code)}</span>${r.by ? `<span class="u3"><small>Uploader</small>${X(r.by)}</span>` : ''}${raidPics(r)}</button></div>`; }).join('') || '<p>No import matches that.</p>';
+      if (html !== shown) { roOff(); mnOff(); box3.innerHTML = shown = html; sel3(q.value.trim() ? bars().findIndex(b => !b.disabled) : -1); box3.scrollTop = 0; if (same === true); else if (opened) show3(box3, { opacity: .35 }, 200, 0); else [...box3.children].slice(0, 14).forEach((e, i) => show3(e, { opacity: 0, translate: '90px 0' }, 380, 60 + i * 28)); opened = true; } };
     // A deleted log can be read again from its link.
     async function del3(b) {
       if (!b || mb3.disabled) return; const im = b.closest('.im3'), n = bars().indexOf(b), r = hits[n]; mb3.disabled = true;
@@ -132,18 +144,18 @@ const title = tt.querySelector('div');
     }
     q.oninput = draw; draw(); q.focus();
     count3(rows.map(r => r.code), () => { for (const b of bars()) { const w = b.querySelector('.w3'); if (!w.firstChild && (w.innerHTML = warn3(b.dataset.code))) show3(w, { opacity: 0 }, 300, 0); } });
-    // One bar is always picked. The mouse and the arrow keys move it, a click or Enter opens it.
+    // No bar is picked until the mouse or a key does it. The mouse and the arrow keys move it, a click or Enter opens it.
     q.onkeydown = e => { if (mnOf) { e.preventDefault(); return e.key === 'Enter' || e.key === 'Delete' ? del3(mnOf) : mnOff(); }
-      const k = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }[e.key], b = bars(); if (k && b.length) { e.preventDefault(); const to = Math.abs(k) > 1 ? Math.max(0, Math.min(b.length - 1, on3 + k)) : (on3 + k + b.length) % b.length; sel3(to); keys = Date.now(); box3.scrollTo({ top: b[to].offsetTop - (box3.clientHeight - b[to].offsetHeight) / 2, behavior: still ? 'auto' : 'smooth' }); } if (e.key === 'Enter') { e.preventDefault(); b[on3]?.click(); } if (e.key === 'Delete' && q.selectionStart === q.value.length && b[on3]) { e.preventDefault(); const a = b[on3].getBoundingClientRect(); mnOn(b[on3], a.left + 90, a.bottom - 8); } };
+      const k = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }[e.key], b = bars(); if (k && b.length) { e.preventDefault(); let to = Math.abs(k) > 1 ? Math.max(0, Math.min(b.length - 1, Math.max(on3, 0) + k)) : on3 < 0 ? (k > 0 ? 0 : b.length - 1) : (on3 + k + b.length) % b.length; if (b[to].disabled) to = Math.abs(k) > 1 ? (to ? to - 1 : 1) : (to + k + b.length) % b.length; if (!b[to] || b[to].disabled) return; sel3(to); keys = Date.now(); mouse3 = false; box3.scrollTo({ top: b[to].offsetTop - (box3.clientHeight - b[to].offsetHeight) / 2, behavior: still ? 'auto' : 'smooth' }); } if (e.key === 'Enter') { e.preventDefault(); b[on3]?.click(); } if (e.key === 'Delete' && q.selectionStart === q.value.length && b[on3]) { e.preventDefault(); const a = b[on3].getBoundingClientRect(); mnOn(b[on3], a.left + 90, a.bottom - 8); } };
     box3.addEventListener('scroll', () => { roOff(); mnOff(); }); $('#pop').onpointerdown = e => { eat = false; if (mnOf && !e.target.closest('.mn3')) { mnOff(); eat = true; } if (!e.target.closest('.ro4,.ppl')) roOff(); };
     // A click that closes the menu does nothing else
     $('#pop').addEventListener('click', e => { if (eat && e.target.closest('.sl3')) { e.preventDefault(); e.stopPropagation(); } eat = false; }, true);
     box3.oncontextmenu = e => { const b = e.target.closest('.im3')?.firstChild; clearTimeout(hold); if (!b) return; e.preventDefault(); if (mnOf !== b) mnOn(b, e.clientX, e.clientY); };
     box3.addEventListener('pointerdown', e => { clearTimeout(hold); const b = e.target.closest('.im3')?.firstChild; if (b && e.pointerType === 'touch') hold = setTimeout(() => { mnOn(b, e.clientX, e.clientY); eat = true; }, 550); });
     for (const t of ['pointerup', 'pointercancel']) box3.addEventListener(t, () => clearTimeout(hold));
-    box3.onpointermove = e => { if (e.pointerType !== 'touch') { const p = e.target.closest('.ppl'); if (p) roOn(p); else if (roOf) roOff(); } const b = e.target.closest('.im3')?.firstChild; if (b && !mnOf && Date.now() - keys > 400) sel3(bars().indexOf(b)); };
+    box3.onpointermove = e => { if (e.pointerType !== 'touch') { const p = e.target.closest('.ppl'); if (p) roOn(p); else if (roOf) roOff(); } const b = e.target.closest('.im3')?.firstChild; if (!mnOf && Date.now() - keys > 400) { mouse3 = true; if (b || !roOf) sel3(bars().indexOf(b)); } };
     box3.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
-    box3.onpointerleave = roLeave;
+    box3.onpointerleave = e => { roLeave(e); rest3(e); };
     box3.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (e.target.closest('.ppl')) { sel3(bars().indexOf(b)); return roOn(e.target.closest('.ppl')); } const d = $('#pop'), code = b.dataset.code; if (body3.classList.contains('start') || code !== sel.value) d.addEventListener('close', () => { asked = true; BOT.open(code); }, { once: true }); d.querySelector('.x').click(); };
   }
   const oth3 = document.createElement('button'); oth3.type = 'button'; oth3.className = 'btn oth3'; oth3.textContent = 'Other imports'; oth3.hidden = true; oth3.setAttribute('aria-haspopup', 'dialog'); oth3.onclick = saved3; if (!SAVED) act.prepend(oth3);

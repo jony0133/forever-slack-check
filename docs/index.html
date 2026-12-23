@@ -195,39 +195,6 @@ dialog.bye{animation:upo .18s ease-in both!important}.bye::backdrop{animation:fa
 .x:hover{filter:brightness(1.4)}
 .db{flex:1;min-height:0;overflow:auto;padding:12px 14px 14px;scrollbar-width:thin;scrollbar-color:#a67a2e #14110f}
 
-/* character window */
-.doll{flex:1;min-height:0;overflow:auto;display:grid;grid-template:"l c r" minmax(0,1fr) "w w w" auto/minmax(0,1fr) 300px minmax(0,1fr);gap:8px 10px;padding:14px 10px 8px}
-.gl,.gr{display:flex;flex-direction:column;justify-content:space-between;gap:3px}
-.gl{grid-area:l}.gr{grid-area:r}
-.gw{grid-area:w;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:8px;border-top:1px solid #6d5526}
-.slot{display:block;width:100%;padding:2px;border:1px solid transparent;border-radius:5px;background:none;text-align:left;font-size:14px;line-height:17px;transition:background-color .15s,border-color .15s}
-.slot[aria-current=true]{border-color:#d9dbe3;background:#1a2358}
-.en{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;padding:3px 5px;border-radius:4px}
-.en .ib{--z:38px}
-.en+.en{margin:2px 0 0 14px;padding-block:1px}.en+.en .ib{--z:22px;border-width:1px;align-self:start;margin-top:2px}
-.en .n{display:flex;gap:8px;justify-content:space-between}
-.en b{color:var(--q);font-weight:500;text-shadow:1px 1px 0 #000}
-.en i{font-style:normal;color:#c6baa2;flex:none;font-size:13px}
-.en i em{font-style:normal;color:#fff;margin-left:5px;font-variant-numeric:tabular-nums}
-.en span.e,.en span.b{display:block}
-.e{color:var(--green)}.bad .e{color:var(--red);font-weight:700}.low .e{color:#a3a3a3}
-@media(min-width:900px){.low .e::before{content:"Weaker: "}}
-.opt .e{color:var(--dim)}
-.b{color:var(--green)}
-.doll[data-fit] .en b,.doll[data-fit] .e,.doll[data-fit] .b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.doll[data-fit="2"],.doll[data-fit="3"],.doll[data-fit="4"],.doll[data-fit="5"]{padding-block:8px 5px}
-.doll:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) :is(.gl,.gr){gap:0}
-.doll:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .slot{line-height:16px;padding-block:1px}
-.doll:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .en{padding-block:1px}.doll:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .en+.en{margin-top:1px;padding-block:0}
-.doll:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .en:first-child .ib{--z:34px}
-.doll:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .b{display:none}.doll:is([data-fit="4"],[data-fit="5"]) .en+.en.ok .e{display:none}
-.gc{grid-area:c;position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:10px;border:1px solid #000;box-shadow:0 0 0 1px #6d5526,inset 0 0 40px #000;overflow:hidden;background:#0a0908}
-.gc>.bg{position:absolute;inset:-30px;filter:blur(16px) saturate(.9) brightness(.42)}.gc>.bg img,.gc>.bg span{width:100%;height:100%;object-fit:cover;border:0;box-shadow:none}
-.tips{position:relative;display:grid;align-items:start}.tips .tip{grid-area:1/1;visibility:hidden}.tips .tip.on{visibility:visible}
-.stats{position:relative;margin:0;padding:7px 10px;border:1px solid #8a8272;border-radius:4px;background:#070606d1;font-size:14px}
-.stats div{display:flex;justify-content:space-between;line-height:20px}.stats dt{color:var(--gold)}.stats dd{margin:0;font-weight:700}.stats .low dt,.stats .low dd{color:var(--soft)}.stats .hot dt,.stats .hot dd{color:var(--red)}
-
-/* player consumables */
 .fl{break-inside:avoid;margin:0 0 14px}.fl h3{padding-bottom:4px;margin-bottom:5px;border-bottom:1px solid #6d5526}
 .fl p{display:flex;gap:9px;align-items:center;min-height:27px;font-size:14px;line-height:1.2}.fl p>.t{flex:0 0 42px;color:var(--dim);font-variant-numeric:tabular-nums}.fl p>.t.pr{color:var(--gold)}
 .uses .buffs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:7px 12px;margin:2px 0 16px}
@@ -269,16 +236,7 @@ dialog.bye{animation:upo .18s ease-in both!important}.bye::backdrop{animation:fa
   .tabs{padding:0 0 4px 8px}.tabs button{min-height:44px;padding-inline:12px 16px}
   .cat th>span{left:112px}  .bag .corner{min-width:112px}.bag tbody button{width:112px;gap:6px;padding:0 5px}.bag .si{width:24px;height:24px}.bag .nm{font-size:14px;white-space:normal}
   dialog{padding:2px}#side{width:100%;height:100dvh}
-  .doll{grid-template:"l r" auto "w w" auto "c c" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);gap:4px;padding:6px 3px 3px;align-content:start}
-  .gl,.gr{justify-content:start;gap:2px}
-  .gw{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;padding-top:4px}.gw .slot:last-child:nth-child(3){grid-column:1/-1}
-  .slot,.doll[data-fit] .slot{padding:0;font-size:13px;line-height:15px;min-height:44px}
-  .en{gap:0 7px;padding:2px 3px;align-items:start}.en .ib,.doll[data-fit] .en:first-child .ib{--z:30px;margin-top:2px}.en+.en{margin:1px 0 0 5px;gap:0 6px}.en+.en .ib{--z:18px}
-  .en .n{flex-direction:column-reverse;gap:0}.en+.en .n{flex-direction:row-reverse;justify-content:flex-end;gap:5px}.en+.en i em{margin:0}.en+.en u{display:none}
-  .en i{line-height:14px}
-  .doll[data-fit="5"] .slot{min-height:32px}.doll[data-fit="5"] .en{padding-block:0}
-  .gc{padding:0;border:0;box-shadow:none;background:none;overflow:visible;justify-content:safe end}.gc>.bg,.stats{display:none}
-  .tip{padding:4px 9px 5px;font-size:13px;line-height:1.22}.tip b{font-size:15px;line-height:1.2}.tip .grp+.grp{margin-top:4px;padding-top:3px}.tip .m::before{top:0}.tips{align-items:stretch}
+  .tip{padding:4px 9px 5px;font-size:13px;line-height:1.22}.tip b{font-size:15px;line-height:1.2}.tip .grp+.grp{margin-top:4px;padding-top:3px}.tip .m::before{top:0}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* Wider screens: elixirs grow to the size of the other icons and get space between them */
@@ -300,7 +258,7 @@ section{scroll-margin-top:100vh}
 <main class="win">
   <span class="port" id="port"></span>
   <header class="tt"><div><h1>Forever Slackers</h1><p class="sub" id="sub">Loading the raid…</p></div>
-    <div class="act"><form id="find" hidden><input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Log / Guild / Character name" aria-label="Log link, guild or character name" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><button class="btn" id="go" hidden>Scan log</button><div id="hits" popover="manual"></div></form><select id="raid" aria-label="Raid" hidden></select><a class="btn" id="log" target="_blank" rel="noopener" hidden>Open the log</a><button class="btn" id="save" hidden>Save as file</button><button class="btn" id="add">Scan a log</button></div></header>
+    <div class="act"><form id="find" hidden><input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Log / Guild / Character name" aria-label="Log link, guild or character name" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><button class="btn" id="go" hidden>Scan log</button><div id="hits" popover="manual"></div></form><select id="raid" aria-label="Raid" hidden></select><a class="btn" id="log" target="_blank" rel="noopener" hidden>Open the log</a><button class="btn" id="save" hidden>Save as HTML</button><button class="btn" id="add">Scan a log</button></div></header>
   <section id="enchants" role="tabpanel" aria-labelledby="t-enchants"></section>
   <section id="consumables" role="tabpanel" aria-labelledby="t-consumables" hidden></section>
 </main>

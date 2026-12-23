@@ -10,7 +10,7 @@ for (const o of [RULES, ...Object.values(RULES), GAME.ench, UI_ICONS]) if (o && 
 const TWO = unzip(GAME.two), SHIELD = unzip(GAME.shield), HELD = unzip(GAME.held);
 const num = n => Math.round(n).toLocaleString('en-US'), clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const icon = (n, q = '') => /^[A-Za-z0-9+/=]+$/.test(ICONS[n] || '') ? `<img class="${q}" src="data:image/jpeg;base64,${ICONS[n]}" alt="">` : '<span class="noi"></span>';
-// Kept before anything is drawn, so "Save as file" can build a copy of this page with one raid inside.
+// Kept before anything is drawn, so "Save as HTML" can build a copy of this page with one raid inside.
 const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://assets.rpglogs.com; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">' + [...document.querySelectorAll('link[href^="https://fonts.g"],link[rel=icon]')].map(e => e.outerHTML).join('') + '<style id="css">' + $('#css').textContent + '</style>', body: $('#app').outerHTML + [...document.querySelectorAll('#tip,#side,#pop')].map(e => e.outerHTML).join('') };
 const SAVED = window.SAVED_RAID, WEB = SAVED ? null : window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
 // R is the raid being drawn. With several logs open, enchants use one of them (GEAR) and consumables all of them together (MIX).
@@ -117,7 +117,7 @@ function drawEnchants() {
     const each = hit;
     if (each.length > 1 && !dot) return `<span class="sl many"><span class="im">${each.map(o => { const same = all.filter(x => x.item === o.item), warn = hit.includes(o), n = same.filter(x => !warn || x.j.st === 'bad').reduce((t, x) => t + x.n, 0);
       return pic(icon(itemOf(o.item)[3]), warn ? LOOK(o) : 'fine', Q(itemOf(o.item)), `<span class="ct">${n}<s>/${total}</s></span>`, E(slotTip(warn ? same.filter(x => x.j.st === 'bad') : same, i, total, specs(r.p).length > 1))); }).join('')}</span><span class="lb">${SLOT[i]}</span>${hit.length ? `<span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span>` : ''}</span>`;
-    if (!hit.length) return `<span class="sl" data-tip="${tip}"><span class="dot"></span></span>`;
+    if (!hit.length) return `<span class="sl" data-tip="${tip}"><span class="dot${all[0].ench ? " ok" : ""}"></span></span>`;
     return `<span class="sl" data-tip="${tip}"><span class="im">${hit.slice(0, 1).map(o => one(o, LOOK(o), all.filter(x => x.item === o.item && x.j.st === 'bad').reduce((s, x) => s + x.n, 0))).join('')}</span><span class="lb">${SLOT[i]}</span><span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span></span>`;
   };
   // A column is as wide as its fullest slot needs.
@@ -125,42 +125,25 @@ function drawEnchants() {
   const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
   $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh" aria-hidden="true"><span>Raider</span>${cols.map(i => `<span>${SLOT[i]}</span>`).join('')}</div>` +
     rows.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
-    `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span><i class="dot"></i> BIS</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
+    `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span><i class="dot ok"></i> BIS</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
 }
-const DOLL = { gl: [0, 1, 2, 14, 4, 3, 18, 8], gr: [9, 5, 6, 7, 10, 11, 12, 13], gw: [15, 16, 17] };
+// All gear of one raider in one list: the item on the left, what its enchant gives on the right.
 function openGear(p) {
-  const w = wornBy(p), pulls = Object.keys(p.pull), all = pulls.length, a = issues(p), many = specs(p).length > 1, nb = new Set(a.map(x => x.i)).size;
-  const first = a[0]?.i ?? SHOW.find(i => w[i].length);
-  const temp = i => {
-    const has = pulls.filter(f => p.sets[p.pull[f][0]][i]), c = new Map();
-    for (const f of has) { const t = p.pull[f][i - 14]; if (RULES.stones[t]) c.set(t, (c.get(t) || 0) + 1); }
-    return [...c].map(([x, n]) => `<p class="o g">${E(RULES.stones[x][0])} on ${n} of ${has.length} pulls</p>`).join('');
-  };
-  const entry = (o, i, k, list) => { const it = itemOf(o.item), l = LOOK(o), e = enchLine(o);
-    return `<span class="en ${l}${o.j.st === 'opt' ? " opt" : ""} ${Q(it)}">${pic(icon(it[3]), l, Q(it))}<span><span class="n"><b>${E(it[0] || 'Item ' + o.item)}</b><i>${k ? '' : SLOT[i]}${list.length > 1 || o.n < all ? `<em>${onPulls(o.n, all)}</em>` : ''}</i></span>${e ? `<span class="e">${E(e)}</span>` : ''}</span></span>`; };
-  const slot = i => w[i].length ? `<button class="slot" data-slot="${i}" aria-current="${i === first}" aria-describedby="tip-${i}">${w[i].map((o, k, l) => entry(o, i, k, l)).join('')}</button>`
-    : i === 3 || i === 18 ? '' : `<div class="slot"><span class="en">${pic('', 'void')}<span class="dim">${SLOT[i]}, empty</span></span></div>`;
-  const part = k => `<div class="${k}">${DOLL[k].map(slot).join('')}</div>`;
-  const row = (l, n, hot) => `<div${hot && n ? ` class="${hot}"` : ''}><dt>${E(l)}</dt><dd>${E(n)}</dd></div>`;
-  const sc = {}; for (const f of pulls) { const s = specName(specOf(p, f)); if (s) sc[s] = (sc[s] || 0) + 1; }
+  const w = wornBy(p), pulls = Object.keys(p.pull), all = pulls.length, nb = new Set(issues(p).map(x => x.i)).size;
+  const count = n => n < all ? `<i>${n}/${all}</i>` : '';
+  // The same ring or trinket can sit in either of two slots. It is listed once, under the item worn most.
+  for (const [i, j] of [[10, 11], [12, 13]]) {
+    const m = new Map(); for (const o of [...w[i], ...w[j]]) { const k = o.item + '|' + o.ench, x = m.get(k); x ? x.n += o.n : m.set(k, { ...o }); }
+    const l = [...m.values()].sort((x, y) => y.n - x.n); if (l.length > 1 && l[0].n <= all) { w[i] = l.slice(0, 1); w[j] = l.slice(1); }
+  }
+  // Stones on a weapon
+  const temp = (o, i) => { const c = new Map(); for (const f of pulls) { const g = p.sets[p.pull[f][0]][i], t = g && g[0] === o.item && (g[1] || 0) == (o.ench || 0) && p.pull[f][i - 14]; if (RULES.stones[t]) c.set(t, (c.get(t) || 0) + 1); }
+    return [...c].map(([x, n]) => `<small>${E(RULES.stones[x][0])} ${count(n)}</small>`).join(''); };
+  const row = (o, i, k) => { const it = itemOf(o.item), l = LOOK(o), best = l === 'low' && aim(o);
+    return `<li class="${l}${k ? ' sub' : ''} ${Q(it)}">${pic(icon(it[3]), l, Q(it))}<span class="it"><b>${E(it[0] || 'Item ' + o.item)}</b>${count(o.n)}${i === 15 || i === 16 ? temp(o, i) : ''}</span><span class="ec">${o.ench ? E(gives(o.ench)) : l === 'bad' ? 'No enchant' : ''}${best ? `<small>Should be ${E(gives(best))}</small>` : ''}</span></li>`; };
   open($('#side'), win(`<div>${who(p)}</div>${nb ? `<span class="warn" aria-label="${nb} warnings">${TRI}${nb}</span>` : ''}`, specIcon(p),
-    `<div class="doll">${part('gl')}${part('gr')}${part('gw')}<div class="gc"><span class="bg" aria-hidden="true">${specIcon(p)}</span><div class="tips">${w.map((l, i) => l.length ? `<div class="tip${i === first ? ' on' : ''}" id="tip-${i}">${slotTip(l, i, all, many, i === 15 || i === 16 ? temp(i) : '')}</div>` : '').join('')}</div>
-    <dl class="stats">${row('No enchant', new Set(a.filter(x => !x.ench).map(x => x.i)).size, 'hot')}${row('Not the best', new Set(a.filter(x => x.ench).map(x => x.i)).size, 'low')}${row('Boss pulls', all)}${many ? Object.entries(sc).sort((a, b) => b[1] - a[1]).map(([s, n]) => row(s, `${n}/${all}`)).join('') : ''}</dl></div></div>`, `style="${col(p)}"`));
-  fitDoll();
+    `<ul class="gear3">${SHOW.map(i => w[i].length ? w[i].map((o, k) => row(o, i, k)).join('') : `<li class="none">${pic('', 'void')}<span class="it">${SLOT[i]}, empty</span></li>`).join('')}</ul>`, `style="${col(p)}"`));
 }
-// Everything must fit without scrolling: long names are shortened first, then the rest shrinks.
-function fitDoll() {
-  const d = $('.doll'); if (!d) return; delete d.dataset.fit;
-  for (const n of [1, 2, 3, 4, 5]) { if (d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll(".gl,.gr,.gw")].every(c => c.scrollHeight <= c.clientHeight + 1)) return; d.dataset.fit = n; }
-}
-addEventListener('resize', fitDoll); document.fonts?.ready.then(fitDoll);
-function pickSlot(b) {
-  if (b.getAttribute('aria-current') === 'true') return;
-  for (const s of $('#side').querySelectorAll('.slot[data-slot]')) s.setAttribute('aria-current', s === b);
-  for (const t of $('#side').querySelectorAll('.tips .tip')) t.classList.toggle('on', t.id === 'tip-' + b.dataset.slot);
-}
-for (const ev of ['mouseover', 'focusin']) $('#side').addEventListener(ev, e => { const b = e.target.closest('.slot[data-slot]'); if (b && (ev === 'mouseover' || b.matches(':focus-visible'))) pickSlot(b); });
-
 
 // ---------- consumables ----------
 const isBoss = f => f[1] > 0, whereAt = id => { const b = R.fights.find(x => x[0] === id); return b ? b[2] + (isBoss(b) ? '' : ' (trash)') : 'Unknown fight'; };
@@ -417,7 +400,7 @@ async function savedPage() {
   return '<!DOCTYPE html>\n<html lang="en" class="wait"><head>' + SHELL.head + '<style>' + css + '</style><title>' + E(MIX.zone) + ', ' + day(MIX.date) + '</title></head><body>' + SHELL.body + [game, rules, pics, 'window.SAVED_RAID = ' + raid + ';', app, bot].map(js).join('\n') + '</body></html>';
 }
 async function saveFile(b) {
-  const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Save as file', 2500); };
+  const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Save as HTML', 2500); };
   try { const d = new Date(+MIX.date), n = x => String(x).padStart(2, '0'); await (await canSave()).save({ filename: `${MIX.zone.replace(/[^A-Za-z0-9]+/g, '-')}-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}.html`, data: await savedPage() }); say('Saved'); }
   // Closing the save question is a choice, not an error, so the button stays as it is.
   catch (e) { if (!['declined', 'rate_limited'].includes(e?.code)) say('Could not save'); }
@@ -430,13 +413,12 @@ function openAdd() {
   <ol><li>Open the log on WarcraftLogs and click the bookmark.</li><li>After two or three minutes, click “Copy and open Forever Slackers”.</li><li>Click this page and press Ctrl+V. The raid opens.</li></ol>
   <p id="msg" role="status"></p>
   <details><summary>Dragging doesn’t work?</summary><p>Copy the bookmark address, add a bookmark for any page, then edit it and paste this as its address.</p><button class="btn" id="copy">Copy bookmark address</button></details>
-  <p class="fine">Works on a computer. The raid is kept in this browser only. “Save as file” makes a copy to send.</p></div>`));
+  <p class="fine">Works on a computer. The raid is kept in this browser only. “Save as HTML” makes a copy to send.</p></div>`));
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const player = id => R.players.find(p => p.id == id);
   if (t.dataset.p) openGear(player(t.dataset.p));
-  else if (t.dataset.slot) pickSlot(t);
   else if (t.dataset.cP) openUses(player(t.dataset.cP));
   else if (t.dataset.gear) { GEAR = R = RAIDS[t.dataset.gear]; drawEnchants(); fade('#enchants .scroll'); }
   else if (t.dataset.scope) { scope = t.dataset.scope; drawConsumables(); fade('#consumables'); }

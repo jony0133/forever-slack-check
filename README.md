@@ -10,7 +10,7 @@ Forever Slackers checks a World of Warcraft raid from its [WarcraftLogs](https:/
 2. Sign in on WarcraftLogs. Your own browser reads the log, there is no server in between.
 3. Send the address of the opened raid to others. Whoever opens it signs in and reads the same log.
 
-"Save as file" makes one HTML file of the raid, for people who do not want to sign in.
+"Save as HTML" makes one HTML file of the raid, for people who do not want to sign in.
 
 ## Host your own
 

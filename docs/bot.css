@@ -2,7 +2,6 @@
 .pickbar{position:fixed;inset:auto 0 0;height:38px;display:flex;justify-content:center;gap:4px;align-items:center;background:#0b0c0e;border-top:1px solid #2c2f33;font:500 14px "Roboto Condensed",sans-serif;z-index:9}
 .pickbar a{color:#aeb4ba;text-decoration:none;padding:5px 12px;border-radius:5px;white-space:nowrap;transition:background-color .15s,color .15s}.pickbar b{margin-right:6px;color:#fff}.pickbar a:hover{background:#1d2024;color:#fff}.pickbar [aria-current]{background:#e9edf0;color:#111}.pickbar [aria-current] b{color:#111}
 .bot{display:block;overflow:visible}
-
 .fore{transform-box:view-box;transform-origin:108px 97px}
 .neon{fill:none;stroke:#050805;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 .7px #b6ff86) drop-shadow(0 0 .7px #8dff52) drop-shadow(0 0 .7px #8dff52) drop-shadow(0 0 7px #4fbf27)}.neon .neon{filter:none}.fin{stroke-width:5.5}.neon.thin{stroke-width:4}
 .eyes{stroke-width:6;stroke-linecap:butt;stroke-linejoin:miter;transform-origin:60px 20px}
@@ -11,23 +10,17 @@
 .bub{fill:#e6ffd0;opacity:0;animation:bub 3.4s ease-in infinite}.bub.b{animation-delay:1.2s}.bub.c{animation-delay:2.3s}@keyframes bub{15%{opacity:.9}85%{opacity:.8}to{opacity:0;transform:translateY(-24px)}}
 /* unused */.tm{font:700 1em "Roboto Condensed",sans-serif;font-style:normal;color:#c9ff9c;letter-spacing:-.02em;text-shadow:0 0 8px #58b52f,0 1px 0 #000;white-space:nowrap}
 h1{white-space:nowrap}
-
 /* the raid, as the headline */
 .raids{position:relative;min-width:0;border-radius:6px}.cards{display:flex;gap:8px 22px;min-width:0}
 .raids select{display:none}
 .rd{display:flex;align-items:center;gap:13px;min-width:0}.rd strong{display:block;font:700 27px/1.05 Philosopher,Georgia,serif;color:#ffe9a6;text-shadow:0 1px 0 #000,0 0 18px #d8982f66;white-space:nowrap;transition:color .18s}
-
 .rd small{font-size:14px;color:#cfc3a9;white-space:nowrap}.ln{display:flex;align-items:center;gap:12px;margin-top:4px}
 .cal{flex:none;display:grid;width:46px;text-align:center;border-radius:5px;overflow:hidden;font:700 13px/18px "Roboto Condensed",sans-serif;color:#fff1cf;background:linear-gradient(#8f2f22,#6a1d14);box-shadow:0 0 0 1px #000,0 0 0 2px #b98a35,0 3px 6px #000b}.cal b{order:-1;font:700 25px/30px Philosopher,Georgia,serif;color:#2c1a08;background:linear-gradient(#f3e6c6,#d9c598)}
 .pips{display:flex;gap:4px}.pips i{width:9px;height:9px;transform:rotate(45deg);border:1px solid #000;background:#2b2723;box-shadow:0 0 0 1px #5d5342}.pips .k{background:linear-gradient(135deg,#ffe9a8,#c98c22);box-shadow:0 0 0 1px #8d6828}
 .many .rd strong{font-size:18px}.many .rd{gap:10px}.many .cal{width:38px;font-size:12px;line-height:15px}.many .cal b{font-size:19px;line-height:23px}.many .rd small{font-size:13px}
-
 /* 1 side rail */
-
 /* 2 over the edge */
-
 @keyframes up{from{transform:translateY(40px);opacity:0}}
-
 /* 3 bottom bar */
 .b3 .tt{justify-content:center;padding:9px 12px;background:radial-gradient(50% 120% at 50% 0,#6b4d2366,transparent),linear-gradient(#2a251f,#0f0d0c)}
 .b3 .raids{display:flex;align-items:center}.b3 .tt::before,.b3 .tt::after{content:"";flex:1;height:7px;background:linear-gradient(90deg,transparent,#b98a35) center/100% 1px no-repeat,conic-gradient(from 45deg at 50% 50%,#b98a35 0 0) right/0 0 no-repeat}.b3 .tt::after{transform:scaleX(-1)}
@@ -57,19 +50,12 @@ h1{white-space:nowrap}
 .b3 .old{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 12px;margin-top:34px;max-width:1000px}
 .b3 .old button{border:1px solid #000;border-radius:7px;padding:9px 18px 9px 11px;text-align:left;background:linear-gradient(#2b2621,#171411);box-shadow:inset 0 0 0 1px #6d5526,0 3px 7px #000a;transition:filter .18s,transform .18s}.b3 .old button:hover{filter:brightness(1.3);transform:translateY(-2px)}
 .b3 .old strong{font-size:19px}.b3 .old small{font-size:13.5px}.b3 .old .cal{width:40px}.b3 .old .cal b{font-size:20px;line-height:25px}
-
 .b3 .dname{position:absolute;z-index:2;inset:auto 0 6px}.b3 h1{font-size:22px}
 .b3 .dock #q{width:150px}.b3 .act{gap:6px}.b3 .btn{padding-inline:10px}
-
 /* 4 on the table */
-
 /* 5 unit frame */
-
-@media(max-width:1020px){.b3 #log{display:none}}
-
 .music-wrap .music,.music-wrap .music:hover,.music-wrap .music:active,.music-wrap .music:focus-visible{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-width:0;height:auto!important}
 @media (prefers-reduced-motion:reduce){.music.on svg,.music-pop{animation:none!important}}
-
 /* version 3: plain, flat controls around the window. The tables keep the game look. */
 .b3 #app{height:100dvh}.b3 .fore{transform-origin:119px 66px}.b3 .eyes{transform-origin:60px 20px}
 .b3{--ui:"Roboto Condensed",system-ui,sans-serif;--line:#ffffff1f;--soft:#ffffff0d}
@@ -96,13 +82,12 @@ h1{white-space:nowrap}
 .b3 .neon,.b3 .eyes{stroke:#e6e9eb;stroke-width:4.6;stroke-linecap:butt}.b3 .neon{filter:drop-shadow(0 0 7px #aab0b455)}.b3 .eyes{stroke-width:3.9}
 /* Open is only there when something is typed. The field fills the space until then. */
 .b3 #find,.b3.start .hero #find{gap:0}.b3 .dock #q{flex:1;width:auto;min-width:0}
-
 /* ---- version 3, the whole page in the same grey style ---- */
 .b3{--ink:#e6e9eb;--dim:#a2a7ab;--gold:#e6e9eb;--soft2:#c5c9cc;--q:#5d6266;--red:#ea7468;--panel:#15171a;--raise:#1c1f22;--edge:#ffffff17;--stone:none;
 --up:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15'%3E%3Cpath d='M7.5 2.8 11.8 7.4H9.2v4.4H5.8V7.4H3.2z' fill='%23fff'/%3E%3C/svg%3E") center/100%,#62686d;
 background:radial-gradient(90% 70% at 50% 0,#1b1f22,#0c0d0f 75%) #0c0d0f}
 .b3 :is(h2,h3,.cat b){font-family:var(--ui);font-weight:600;text-shadow:none;letter-spacing:0}
-.b3 :is(.nm,.en b,.ct){text-shadow:none}
+.b3 :is(.nm,.ct){text-shadow:none}
 /* windows */
 .b3 #app{padding:8px 8px 0}
 .b3 .win{border:1px solid var(--edge);border-image:none;border-radius:14px;background:var(--panel);box-shadow:0 10px 30px #0007;overflow:hidden}
@@ -118,7 +103,7 @@ background:radial-gradient(90% 70% at 50% 0,#1b1f22,#0c0d0f 75%) #0c0d0f}
 /* tables */
 .b3 .bar{padding:12px 14px}.b3 .scroll{margin:0 12px;border:1px solid var(--edge);border-radius:10px;box-shadow:none;background:#101214;scrollbar-color:#4b5054 transparent}
 .b3 .win>section>.scroll:last-of-type{margin-bottom:14px}.b3 .scroll:has(>.few){max-width:calc(100% - 24px)}
-.b3 .db,.b3 .doll{scrollbar-color:#4b5054 transparent}
+.b3 .db{scrollbar-color:#4b5054 transparent}
 .b3 .mi,.b3 .si{border:0;border-radius:5px;box-shadow:none}
 .b3 .bag thead th,.b3 .bag .corner{background:#191c1f!important}.b3 .bag .corner{color:var(--dim);box-shadow:inset 0 -1px 0 var(--edge)!important}
 .b3 .bag .cat th{box-shadow:none}.b3 .cat th>span{color:#f1f3f4}.b3 .cat b{font-size:15px}.b3 .bag .cn th{border-bottom:1px solid var(--edge)}.b3 .cn b{font-weight:400;color:#b9bec1}
@@ -139,9 +124,6 @@ background:radial-gradient(90% 70% at 50% 0,#1b1f22,#0c0d0f 75%) #0c0d0f}
 .b3 .tip{background:#1f2326f7;border:1px solid #ffffff2b;border-radius:10px;box-shadow:0 10px 28px #000a;padding:10px 13px 11px;font:400 14px/1.4 var(--ui);letter-spacing:0;text-shadow:none;color:#dfe3e5}
 .b3 .tip b{font-size:16px;font-weight:600}.b3 #tip .on{color:#b3b8bb}.b3 .tip .grp+.grp{border-top-color:#ffffff1f}.b3 .tip .m.r::before{background:#d5574b}
 /* player windows */
-.b3 .slot[aria-current=true]{border-color:#ffffff40;background:#ffffff12}.b3 .slot:hover{background:#ffffff0a}.b3 .en i{color:var(--dim)}.b3 .gw{border-top-color:var(--edge)}
-.b3 .gc{border:1px solid var(--edge);border-radius:10px;box-shadow:none;background:#101214}.b3 .gc>.bg{filter:blur(22px) grayscale(.8) brightness(.3)}
-.b3 .stats{border:1px solid #ffffff1c;border-radius:10px;background:#15171ae0}.b3 .stats dt{color:var(--dim)}.b3 .stats .low dt,.b3 .stats .low dd{color:#c5c9cc}.b3 .stats .hot dt,.b3 .stats .hot dd{color:var(--red)}
 .b3 .fl h3{border-bottom-color:var(--edge)}
 /* messages, log picking, key */
 .b3 .quest{color:#d5d9db;background:none;box-shadow:none}.b3 .quest h3{color:#f1f3f4;font-size:18px}.b3 .quest a:not(.btn){color:#fff}.b3 .quest :focus-visible{outline-color:#fff}.b3 #msg{color:#f0958b}
@@ -150,13 +132,11 @@ background:radial-gradient(90% 70% at 50% 0,#1b1f22,#0c0d0f 75%) #0c0d0f}
 .b3 .in{border:1px solid var(--line);border-radius:7px;background:#00000059;box-shadow:none}.b3 [aria-pressed=true]{background:#ffffff24!important;box-shadow:none!important}.b3 option{background:#1c1f22}.b3 .noi{background:#2a2e31}
 .b3 .dock{height:52px;margin:0 22px 8px;grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.b3 .back{border-top:0;border-radius:0 0 14px 14px;background:#121416;box-shadow:none}
 .b3 .dl{padding-left:12px}.b3 .tabs button{border-radius:0 0 10px 10px}
-.b3 dialog .tt{justify-content:flex-start}.b3 dialog .tt::before,.b3 dialog .tt::after{display:none}.b3 .gc>.bg{display:none}
+.b3 dialog .tt{justify-content:flex-start}.b3 dialog .tt::before,.b3 dialog .tt::after{display:none}
 .b3 .old .rd strong{font-size:18px}
-
 .b3 #hits{background:#1b1e21;border-color:#ffffff24;border-radius:10px;font-family:var(--ui)}.b3 .quest .n{color:#9aa1a6;font-size:14px}.b3 .quest a:not(.btn){color:#dfe3e6}
 .b3 #hits{color:#e2e5e7}.b3.start .hero #find{flex:none}.b3 .logs>div{border-bottom-color:#ffffff12}.b3 .logs>div:hover{background:#ffffff12}
 body.b3:not(.start) .face3,body.b3:not(.start) .face3 *{animation:none;transition:none}
-
 /* Bosses: their picture, dulled and crossed over once killed; the name appears under it */
 .b3 .ln{gap:14px;margin-top:6px}.b3 .pips{gap:6px;position:relative;z-index:3}.b3 .pips i,.b3 .pips i.k{position:relative;width:32px;height:32px;border-radius:7px;background:#ffffff14;box-shadow:0 0 0 1px #000,0 0 0 2px #ffffff1f}
 .b3 .pips img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px}.b3 .pips i:not(.k) img{filter:grayscale(1) brightness(.55)}
@@ -168,17 +148,14 @@ body.b3:not(.start) .face3,body.b3:not(.start) .face3 *{animation:none;transitio
 #pop:has(.tos){width:min(900px,94vw);max-width:none}.tos{max-height:min(74vh,760px);overflow:auto;padding-right:14px;font-size:14px;line-height:1.55;columns:auto}.b3 .tos h3{margin:18px 0 4px;font:600 15px/1.3 var(--ui);color:#f1f3f4;text-shadow:none}.b3 .tos p{margin:0;color:#b4babe}
 .b3 .pips i,.b3 .pips i.k{flex:none}
 .b3 .pips{flex:none}.b3 .rd,.b3 .what,.b3 .cards,.b3 .raids{flex-shrink:0}
-
 .b3 .by3{position:fixed;top:17px;right:20px;z-index:5;display:flex;align-items:center}.b3.start .by3{right:56px}
 .b3 .by3 .nm3,.b3 .by3 .tm3{padding:6px 10px;border:0;background:none;color:#7f868b;font:400 13px/1.2 var(--ui);cursor:pointer;transition:color .18s}.b3 .by3 .nm3{padding-left:6px}.b3 .by3 .tm3{position:relative;padding-right:6px}.b3 .by3 .tm3::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:1px;background:#ffffff2b}
 .b3 .by3 .who3:hover .nm3,.b3 .by3 .tm3:hover{color:#e2e5e7}
 .b3 .who3{position:relative}.b3 .dc3{position:absolute;top:100%;right:-40px;padding-top:6px;opacity:0;visibility:hidden;translate:0 -5px;transition:opacity .16s,translate .16s ease-out,visibility .16s}.b3 .who3:hover .dc3,.b3 .who3:focus-within .dc3{opacity:1;visibility:visible;translate:0 0}
 .b3 .dc3 button{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border:1px solid #ffffff24;border-radius:10px;background:#1b1e21;box-shadow:0 10px 28px #000b;color:#f1f3f4;font:500 15px/1 var(--ui);white-space:nowrap;cursor:pointer;transition:background-color .15s}.b3 .dc3 button:hover{background:#25292d}
 .b3 .dc3 svg{width:28px;height:28px}.b3 .dc3 b{font-weight:600;user-select:text}.b3 .dc3 span{min-width:46px;text-align:right;color:#8b9297;font-size:13px;transition:color .15s}.b3 .dc3 .ok span{color:#a9d98c}
-
 /* Picture behind the Discord card */
 .b3 .dc3 button{position:relative;isolation:isolate;overflow:hidden;gap:12px;padding:14px 16px 14px 14px}.b3 .dc3 svg{width:34px;height:34px}.b3 .dc3 button::before{content:"";position:absolute;inset:0;z-index:-1;background:none 50% 42%/cover;opacity:.17;transition:opacity .2s}.b3 .dc3 button:hover::before{opacity:.25}.b3 .dc3 b{text-shadow:0 1px 3px #000c}.b3 .dc3 span{color:#b9c1c7;text-shadow:0 1px 3px #000c}
-
 /* ---- small windows: nothing overlaps or gets cut off. A proper phone layout comes later. ---- */
 .b3 .by3{position:absolute}.b3.start .by3{right:66px}.b3 .hero{scrollbar-width:thin;scrollbar-color:#4b5054 transparent}
 .b3 .hero>*{flex-shrink:0}.b3 .bar .act{flex-wrap:wrap}.b3 .dock .btn,.b3 .tabs button{white-space:nowrap;flex:none}.b3 .cards{flex-wrap:wrap}.b3 #app .tt{flex-shrink:0}
@@ -203,18 +180,14 @@ body.b3:not(.start) .face3,body.b3:not(.start) .face3 *{animation:none;transitio
 @media(max-width:350px){.b3 .tabs .mi{display:none}.b3 .tabs button{padding-inline:10px}}
 @media(max-height:600px){html:has(.b3){overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4b5054 #0c0d0f}}
 .b3 .zones .btn{flex:1 0 auto}.b3 .zones .zi{width:22px;height:22px}
-
 /* Raid pictures on the saved logs */
 .b3 .old button{display:flex;align-items:center;gap:9px}.b3 .zs3{display:flex;gap:5px;flex:none}.b3 .zs3 img{display:block;width:42px;height:42px;border-radius:9px;box-shadow:0 0 0 1px #ffffff1f}
 .b3 .old{max-width:1240px}@media(max-width:440px){.b3 .zs3{gap:3px}.b3 .zs3:has(img+img) img{width:26px;height:26px;border-radius:6px}.b3 .old button{max-width:100%;padding-right:12px;gap:8px}}
-
 .b3 .old{align-items:flex-start}
 .b3 .music-wrap .music[aria-pressed=true]{background:none!important}
-
 /* Donation link, between the name and Terms */
 .b3 .by3 .dn3{position:relative;padding:6px 10px;color:#b9bfc3;font:400 13px/1.2 var(--ui);text-decoration:none;white-space:nowrap;transition:color .18s}.b3 .by3 .dn3:hover{color:#fff}.b3 .by3 .dn3::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:1px;background:#ffffff2b}.b3 .by3 button{white-space:nowrap}
 @media(min-width:701px) and (max-width:1100px){.b3.don #app .tt{padding-right:270px}}
-
 /* All saved logs, with a search */
 .b3 .old button{padding:9px 18px;border:1px solid var(--line);border-radius:9px;color:#b9bfc3;font:500 14px/1.2 var(--ui);background:none}.b3 .old button:hover{color:#fff;background:#ffffff12}
 .b3 .sq3{box-sizing:border-box;width:100%;height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#00000059;color:#f1f3ef;font:400 16px/1 var(--ui);outline:0}.b3 .sq3:focus{border-color:#ffffff52}.b3 .sq3::placeholder,.b3 #q::placeholder{text-overflow:ellipsis}.b3 #q{text-overflow:ellipsis}
@@ -233,15 +206,12 @@ body.b3:not(.start) .face3,body.b3:not(.start) .face3 *{animation:none;transitio
 .b3 .sl3 .u3{flex:0 0 122px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:#7f868b;font-size:13px}.b3 .sl3 .u3 small{color:#646a6f;font-size:12px}.b3 .sl3 .bar3.on .u3,.b3 .sl3 .bar3.on .u3 small{color:#b4babd}
 .b3 .sl3 .zs3{justify-content:flex-end;min-width:65px}.b3 .sl3 .zs3 img{width:30px;height:30px;border-radius:7px}.b3 .sl3 p{padding:14px 4px;margin:0}
 @media(max-width:520px){.b3 #pop:has(.sl3) .tt{padding-left:24px}.b3 #pop .sq3{margin-left:24px}.b3 .sl3{padding-left:24px}.b3 .sl3 .bar3{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:0 9px;padding-left:11px}.b3 .sl3 .bar3.on{transform:translateX(-14px)}.b3 .sl3 .d3{align-self:start;padding-top:1px;grid-row:1/3;font-size:13px}.b3 .sl3 .u3{grid-area:2/2;max-width:none;text-align:left;font-size:13px}.b3 .sl3 .u3 small{display:inline;margin-right:5px}.b3 .sl3 .w3{grid-area:1/3}.b3 .sl3 .zs3{grid-area:2/3;min-width:0}.b3 .sl3 .zs3 img{width:22px;height:22px;border-radius:5px}}
-
 /* What it checks: three grey icons stacked beside the name, and the words under the search field */
 .b3 .peak3{display:none}.b3.start .peak3{display:flex;flex:none;pointer-events:none;height:100%;-webkit-mask:linear-gradient(90deg,#0003,#000 75%);mask:linear-gradient(90deg,#0003,#000 75%)}
 .b3.start .hero #add{display:inline-flex;align-items:center;gap:22px;height:54px;padding:0 0 0 28px;overflow:hidden}.b3.start #find{position:relative}.b3.start #find .peak3{position:absolute;right:1px;top:1px;height:calc(100% - 2px);border-radius:0 9px 9px 0;overflow:hidden}.b3.start .hero #find #q{padding-right:100px}
 .b3 .peak3 img{display:block;width:50px;height:100%;object-fit:cover;filter:grayscale(.68);opacity:.85;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);transition:filter .3s,opacity .3s}.b3 .peak3 img+img{margin-left:-10px}.b3 .peak3 img:last-child{clip-path:polygon(12px 0,100% 0,100% 100%,0 100%)}.b3.start #add:hover img,.b3.start #add:focus-visible img{filter:grayscale(.3);opacity:1}
 .b3 .does3{margin-top:14px;color:#858a8e;font:400 14px/1.35 var(--ui);text-align:center;cursor:default}
-
 .b3 .tip .m::before{top:2.8px}
-
 /* Previous imports: a quiet button in the middle column. Its arrow points to the side the menu comes from. */
 .b3.start .hero{overflow-x:hidden}.b3.start .old{margin-top:clamp(20px,4vh,34px)}
 .b3 .old button{gap:9px;min-height:40px;padding:0 14px 0 16px;border:1px solid #ffffff1c;border-radius:9px;background:none;color:#9aa1a5;font:400 14px/1.2 var(--ui);transition:background-color .25s,border-color .25s,color .25s}
@@ -274,7 +244,6 @@ body.b3:not(.start) .face3,body.b3:not(.start) .face3 *{animation:none;transitio
 @media(min-width:900px) and (max-width:1379px){.b3 .many .ib{--z:24px}.b3 .many .im{gap:4px;padding:3px 4px}.b3 .many s{display:none}}
 @media(min-width:900px) and (max-width:1100px){.b3 #enchants :is(.rh,.pl){grid-template-columns:32px 150px 50px var(--cols);gap:0 4px;padding-right:4px}.b3 #enchants .rh{font-size:12.5px}.b3 #enchants .sl:not(.many) .ib{--z:27px}.b3 #enchants .sl:not(.many) .fine{--z:23px;margin:2px}.b3 .many .ib{--z:18px}.b3 .many .im{gap:2px;padding:2px;margin-left:-3px}.b3 .many .ct{font-size:11px;line-height:11px}}
 @media(max-width:899px){.b3 .sl.many{width:auto;min-width:57px}.b3 .many .im{margin:-5px 4px 0}}
-
 /* The sign-in window */
 .b3 #pop:has(#signin){width:min(360px,100%)}.b3 #pop:has(#signin) .tt{border:0;min-height:0;padding:14px 14px 0 24px;align-items:center}.b3 #pop:has(#signin) .tt h2{font:600 21px/1.2 var(--ui);color:#f1f3f4}
 .b3 #pop:has(#signin) .quest{padding:18px 24px 20px;text-align:center}.b3 #pop:has(#signin) .quest p{margin:12px 0 0}.b3 #pop:has(#signin) #msg{margin:0 0 14px;text-align:left}
@@ -351,5 +320,21 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 @media(max-width:520px){.b3 #pop:has(.sl3) .tt{padding-left:10px}.b3 #pop .sq3{margin-left:10px}.b3 .sl3 h3,.b3 .sl3 p{margin-left:-14px}}
 /* The raider count stands right after the raid's name */
 @media(min-width:521px){.b3 .sl3 .n3{flex:0 0 auto;min-width:88px;white-space:nowrap}.b3 .sl3 .ppl{margin-right:auto}}
+/* The link to the log, after the date */
+.b3 .log3:not([hidden]){display:inline-flex;align-items:center;gap:6px;margin-left:14px;padding:4px 0;color:#7f868b;font:400 14px/1 var(--ui);letter-spacing:.01em;text-decoration:none;white-space:nowrap;vertical-align:1px;outline:0;transition:color .18s}
+.b3 .log3 img{width:15px;height:15px;opacity:.75;filter:grayscale(.3);transition:opacity .18s,filter .18s}.b3 .log3 span{text-decoration:underline transparent;text-underline-offset:3px;transition:text-decoration-color .18s}
+.b3 .log3:is(:hover,:focus-visible){color:#b9bfc3}.b3 .log3:is(:hover,:focus-visible) span{text-decoration-color:currentColor}.b3 .log3:is(:hover,:focus-visible) img{opacity:1;filter:brightness(1.15) drop-shadow(0 0 4px #dfe6ea99)}
+/* A best enchant: a dot with a hint of green */
+.b3 .sl .dot.ok,.b3 .key .dot.ok{background:#5f7a5c}
+@media(max-width:440px){.b3 .log3:not([hidden]){display:flex;width:max-content;margin:2px 0 0}}
+/* One raider's gear: a menu along the right edge, like Previous imports. Nothing in it reacts to the pointer. */
+#side:has(.gear3){width:min(470px,100vw);height:100dvh;margin:0 0 0 auto;padding:0;background:#14181a;border-left:1px solid #ffffff2e;box-shadow:-30px 0 70px #000c}#side[open]:has(.gear3){animation:menu3 .3s cubic-bezier(.2,.75,.2,1) both}#side.bye:has(.gear3){animation:menu3o .19s ease-in both!important}.b3 #side:has(.gear3)::backdrop{background:#06070899}
+.b3 #side:has(.gear3) .win{flex:1;display:flex;flex-direction:column;min-height:0;max-height:none;margin:0;border:0;border-radius:0;background:none;box-shadow:none}.b3 #side:has(.gear3) .tt{border:0;background:none}
+.gear3{flex:1;min-height:0;overflow:hidden auto;margin:0;padding:2px 18px 16px;list-style:none;scrollbar-width:thin;scrollbar-color:#4b5054 transparent;font:400 15px/18px var(--ui)}
+.gear3 li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:37px;padding:3px 0;border-top:1px solid #ffffff0d}.gear3 li:first-child,.gear3 .sub{border-top:0}
+.gear3 .ib{--z:30px}.gear3 b{color:var(--q);font-weight:400}.gear3 i{margin-left:8px;color:#8d9499;font-style:normal;font-size:13px;font-variant-numeric:tabular-nums}
+.gear3 small{display:block;color:#8d9499;font-size:13px;line-height:16px}.gear3 small i{margin-left:4px}
+.gear3 .ec{max-width:170px;color:#8fa98b;text-align:right}.gear3 .low .ec{color:#c5c9cc}.gear3 .bad .ec{color:var(--red)}.gear3 .none .it{color:#6f767b}
+.gear3 .sub{min-height:30px;padding-top:0}.gear3 .sub .ib{--z:22px;justify-self:end}
 /* The longer name gets a smaller title */
 .b3.start .hero h1{font-size:clamp(34px,5.8vh,50px)}

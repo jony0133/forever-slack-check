@@ -34,6 +34,17 @@ const title = tt.querySelector('div');
 {
   const d = el('dock'), body3 = document.body; d.append(tabs); $('#app').append(d); title.replaceWith(box); tt.append(act);
   const face = document.createElement('button'); face.type = 'button'; face.className = 'face3'; face.setAttribute('aria-hidden', 'true'); face.disabled = true; face.innerHTML = emoji;
+  // Both tabs get the height of the taller one, so the tabs under the window stay under the pointer. It only grows until another raid opens.
+  const secs = [$('#enchants'), $('#consumables')]; let tall = 0;
+  const level = fresh => {
+    if (body3.classList.contains('start')) return; if (fresh) tall = 0;
+    const [on, off] = secs[0].hidden ? [secs[1], secs[0]] : secs, sc = on.querySelector('.scroll'), at = sc && [sc.scrollLeft, sc.scrollTop], h = () => { tall = Math.max(tall, win.getBoundingClientRect().height); };
+    win.style.flexBasis = ''; h(); on.hidden = true; off.hidden = false; h(); on.hidden = false; off.hidden = true;
+    win.style.flexBasis = tall + 'px'; if (at) sc.scrollTo(...at);
+  };
+  for (const s of secs) new MutationObserver(() => level()).observe(s, { childList: true });
+  new MutationObserver(() => level(true)).observe(body3, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => level(true)); addEventListener('raids', () => level(true)); document.fonts?.ready.then(() => level(true));
   const hero = el('hero'), find = $(FIELD ? '#find' : '#add') || el('none'), old = el('old'); hero3 = hero; body3.append(hero); const line = el('line3', 'did bro even flask..?'); const does = el('does3', 'Checks enchants and consumables for the whole raid'), peak = document.createElement('span'); peak.className = 'peak3'; peak.setAttribute('aria-hidden', 'true');
   peak.innerHTML = [RULES.icons.enchants, RULES.icons.consumables].map(i => `<img src="${UI_ICONS[i]}" alt="">`).join(''); find.append(peak); hero.append(face, h1, line, find, does, old); body3.classList.add('start');
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches, ease = 'cubic-bezier(.55,0,.15,1)';

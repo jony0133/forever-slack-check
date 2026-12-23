@@ -86,7 +86,7 @@ window.RULES = {
   // Consumables. Every row matches by spell id or by exact name. Row: [label, ids, name pattern, options]
   // hits = show average targets hit, sum = show the amount absorbed.
   groups: [
-    { name: 'Explosives', color: '#e0935c', rows: [
+    { name: 'Engi', color: '#e0935c', rows: [
       ['Goblin Sapper Charge', [13241], null, { hits: 1 }],
       ['Dense Dynamite', [23063], null, { hits: 1 }],
       ['Thorium Grenade', [19769, 1266929], null, { hits: 1 }],
@@ -95,18 +95,18 @@ window.RULES = {
       ['Stratholme Holy Water', [17291], null, { hits: 1 }],
       ['Oil of Immolation', [11350], null, { hits: 1, tick: 1 }],
     ] },
-    { name: 'Protection potions', color: '#b59be0', rows: [
+    { name: 'Protection pots', color: '#b59be0', rows: [
       ['Prot pots', [17546, 7254, 17549, 17543, 7233, 17548, 7242, 17544, 7239, 17545, 7245], null, { sum: 1 }],
       ['Magic Resistance', [11364], null],
     ] },
-    { name: 'Combat potions', color: '#e58080', rows: [
+    { name: 'Combat pots', color: '#e58080', rows: [
       ['Frenzy Potion', [1251940], /Frenzy Potion$/], ['Spellblasting Potion', [1251932, 1251931], /Spellblasting Potion$/],
       ['Rage Potion', [17528], /^(Mighty |Great )?Rage( Potion)?$/],
-      ['Bane potions', [11406, 1252559], /^Potion of .*(Slaying|Purging)$/, { side: 1 }],
+      ['Bane pots', [11406, 1252559], /^Potion of .*(Slaying|Purging)$/, { side: 1 }],
       ['Stoneshield', [17540, 4941], /Stoneshield/], ['Limited Invulnerability', [3169], null],
       ['Living / Free Action', [6615, 24364], null], ['Restorative Potion', [11359], null], ['Swiftness Potion', [2379], null],
     ] },
-    { name: 'Resource potions', color: '#7fb4ea', rows: [
+    { name: 'Resource pots', color: '#7fb4ea', rows: [
       ['Mana Potion', [17531, 17530, 11903], /^Restore Mana$|Mana Potion$/], ['Healing Potion', [17534], /Healing Potion$/],
       ['Rejuvenation Potion', [22729], /Rejuvenation Potion/],
       ['Demonic / Dark Rune', [16666, 27869], null], ['Healthstone', [11732], /Healthstone$/],
@@ -219,10 +219,10 @@ window.RULES = {
   short: {
     'Goblin Sapper Charge': 'Sapper', 'Dense Dynamite': 'Dense', 'Other bombs and dynamite': 'Other bombs', 'Stratholme Holy Water': 'Holy Water', 'Oil of Immolation': 'Immo. Oil',
     'Prot pots': 'Prot Pots', 'Magic Resistance': 'Magic Resist',
-    'Frenzy Potion': 'Frenzy', 'Spellblasting Potion': 'Spell Blast', 'Rage Potion': 'MRP', 'Bane potions': 'Bane', 'Stoneshield': 'Stone Shield', 'Limited Invulnerability': 'LIP',
-    'Living / Free Action': 'Free Action', 'Restorative Potion': 'Restor- ative', 'Swiftness Potion': 'Swift- ness',
+    'Frenzy Potion': 'Frenzy', 'Spellblasting Potion': 'Spell Blast', 'Rage Potion': 'MRP', 'Bane pots': 'Bane', 'Stoneshield': 'Stone Shield', 'Limited Invulnerability': 'LIP',
+    'Living / Free Action': 'Free Action', 'Restorative Potion': 'Restor\u00ADative', 'Swiftness Potion': 'Swift\u00ADness',
     'Mana Potion': 'Mana', 'Healing Potion': 'Healing', 'Rejuvenation Potion': 'Rejuv', 'Demonic / Dark Rune': 'Rune', 'Healthstone': 'Health Stone', 'Mana gem': 'Mana Gem',
-    'Whipper Root Tuber': 'Whipper Root', "Night Dragon's Breath": 'Night Dragon', 'Dreamless Sleep': 'Dream- less',
+    'Whipper Root Tuber': 'Whipper Root', "Night Dragon's Breath": 'Night Dragon', 'Dreamless Sleep': 'Dream\u00ADless',
     'Purification Potion': 'Purify', 'Elixir of Poison Resistance': 'Poison Resist', 'Flask of Petrification': 'Petrify',
     'Attack power': 'AP', 'Blasted Lands': '', 'Weapon stone or oil': 'Stone / Oil',
   },
@@ -240,7 +240,7 @@ window.RULES = {
     "Frenzy Potion": 'inv_potione_6',
     "Spellblasting Potion": 'inv_potione_4',
     "Rage Potion": 'inv_potion_41',
-    "Bane potions": 'inv_alchemy_80_potion02yellow',
+    "Bane pots": 'inv_alchemy_80_potion02yellow',
     "Stoneshield": 'inv_potion_69',
     "Limited Invulnerability": 'inv_potion_62',
     "Living / Free Action": 'inv_potion_07',
@@ -262,17 +262,17 @@ window.RULES = {
     "Anti-Venom": 'inv_drink_14',
     "Magic Dust": 'inv_misc_dust_02',
     "Flask of Petrification": 'inv_potion_26',
-    "Flask": 'inv_potion_62',
+    "Flask": 'inv_potion_97',
     "Attack power": 'inv_misc_monsterscales_07',
     "Other Juju": 'inv_misc_monsterscales_15',
     "Blasted Lands": 'inv_misc_dust_02',
     "Elixirs": 'inv_potion_32',
     "Stam": 'inv_drink_04',
     "Weapon stone or oil": 'inv_stone_sharpeningstone_05',
-    "Explosives": 'inv_misc_bomb_05',
-    "Protection potions": 'inv_shield_05',
-    "Combat potions": 'inv_potion_109',
-    "Resource potions": 'inv_potion_76',
+    "Engi": 'inv_misc_bomb_05',
+    "Protection pots": 'inv_shield_05',
+    "Combat pots": 'inv_potion_69',
+    "Resource pots": 'inv_potion_76',
     "First aid": 'spell_holy_greaterheal',
     "Active on boss pulls": 'inv_misc_pocketwatch_01',
     "Not sorted yet": 'inv_misc_questionmark',

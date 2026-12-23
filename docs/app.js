@@ -103,6 +103,8 @@ function elsewhere(p) {
   return l.length ? `<span class="oth" data-tip="${E('<b>No enchant in other raids</b>' + l.map(([r, n]) => `<p class="o">${E(raidName(r))}: ${n}</p>`).join(''))}">+${l.length}<span class="sr"> other raids with missing enchants</span></span>` : '';
 }
 const raidName = r => `${r.zone.replace(/^The /, '')}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+// Which raiders the list shows: everyone, or only those with a warning
+let onlyWarn = false;
 function drawEnchants() {
   const rows = R.players.filter(p => Object.keys(p.pull).length).map(p => { const a = issues(p); return { p, w: wornBy(p), nb: new Set(a.map(x => x.i)).size }; })
     .sort((a, b) => b.nb - a.nb || a.p.name.localeCompare(b.p.name));
@@ -122,9 +124,12 @@ function drawEnchants() {
   };
   // A column is as wide as its fullest slot needs.
   const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set(r.w[i].filter(o => o.j.st === 'bad').map(o => o.item)).size)));
+  // The two tabs are there only if they would show different raiders.
+  const split = rows.some(r => r.nb) && rows.some(r => !r.nb), shown = split && onlyWarn ? rows.filter(r => r.nb) : rows;
+  const tabs = split ? `<span class="flt" role="group" aria-label="Show"><button data-only="1" aria-pressed="${onlyWarn}" aria-label="Only raiders with warnings">${TRI}</button><button data-only="" aria-pressed="${!onlyWarn}">All</button></span>` : '';
   const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
-  $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh" aria-hidden="true"><span>Raider</span>${cols.map(i => `<span>${SLOT[i]}</span>`).join('')}</div>` +
-    rows.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
+  $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh${split ? ' has' : ''}"><span class="r0"><span aria-hidden="true">Raider</span>${tabs}</span>${cols.map(i => `<span aria-hidden="true">${SLOT[i]}</span>`).join('')}</div>` +
+    shown.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
     `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span><i class="dot ok"></i> BIS</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
 }
 // All gear of one raider in one list: the item on the left, what its enchant gives on the right.
@@ -420,6 +425,7 @@ document.addEventListener('click', async e => {
   const player = id => R.players.find(p => p.id == id);
   if (t.dataset.p) openGear(player(t.dataset.p));
   else if (t.dataset.cP) openUses(player(t.dataset.cP));
+  else if (t.dataset.only !== undefined) { const on = !!t.dataset.only; if (on === onlyWarn) return; onlyWarn = on; drawEnchants(); $(`#enchants [data-only="${on ? 1 : ''}"]`).focus({ preventScroll: true }); for (const r of document.querySelectorAll('#enchants .pl')) r.animate?.([{ opacity: .3 }, { opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 220, easing: 'ease-out' }); }
   else if (t.dataset.gear) { GEAR = R = RAIDS[t.dataset.gear]; drawEnchants(); fade('#enchants .scroll'); }
   else if (t.dataset.scope) { scope = t.dataset.scope; drawConsumables(); fade('#consumables'); }
   else if (t.id === 'unused') { unused = !unused; drawConsumables(); fade('#consumables .scroll'); const b = $('#unused'); b.focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) b.classList.add(unused ? 'go-on' : 'go-off'); }

@@ -336,5 +336,12 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .gear3 small{display:block;color:#8d9499;font-size:13px;line-height:16px}.gear3 small i{margin-left:4px}
 .gear3 .ec{max-width:170px;color:#8fa98b;text-align:right}.gear3 .low .ec{color:#c5c9cc}.gear3 .bad .ec{color:var(--red)}.gear3 .none .it{color:#6f767b}
 .gear3 .sub{min-height:30px;padding-top:0}.gear3 .sub .ib{--z:22px;justify-self:end}
+.b3 .fc3{color:#b4babd;font:400 17px/1.2 var(--ui)}
+/* The two tabs over the raider list: only warnings, or all */
+.b3 .rh .r0{display:flex;align-items:center;justify-content:space-between;padding-right:14px}
+.b3 .flt{display:inline-flex;gap:2px}.b3 .flt button{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;padding:0 9px;border:0;border-radius:6px;background:none;color:#8d9499;font:500 13px/1 var(--ui);cursor:pointer;transition:background-color .18s,color .18s}
+.b3 .flt svg{width:14px;height:14px;fill:currentColor}.b3 .flt button:hover{background:#ffffff12;color:#dfe2e4}.b3 .flt [aria-pressed=true],.b3 .flt [aria-pressed=true]:hover{background:#ffffff1f!important;box-shadow:none!important;color:#eef0f1}.b3 .flt [data-only="1"][aria-pressed=true]{color:var(--red)!important}
+@media(min-width:900px) and (max-width:1100px){.b3 .rh .r0{padding-right:4px}.b3 .flt button{min-width:30px;padding:0 7px}}
+@media(max-width:899px){.b3 .rh.has{display:flex;height:40px;padding:0 6px 0 10px}.b3 .rh.has>span:not(.r0){display:none}.b3 .rh.has .r0{flex:1;padding:0}.b3 .flt button{min-width:46px;height:32px;font-size:14px}}
 /* The longer name gets a smaller title */
 .b3.start .hero h1{font-size:clamp(34px,5.8vh,50px)}

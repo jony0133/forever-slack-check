@@ -18,3 +18,7 @@ test('unknown fields, classes and picture names are dropped', () => {
 test('names are cut and lose control characters', () => { const r = raid(); r.players[0].name = 'a\u202eb\u0000' + 'x'.repeat(500); const n = clean(r).players[0].name; assert.ok(n.startsWith('abx') && n.length === 40); });
 test('uses and pulls of fights that do not exist are dropped', () => { const r = raid(); r.players[0].uses.push([1, 77, 0, 0, 0, 0]); r.players[0].pull[77] = [0, 0, 0, []]; const p = clean(r).players[0]; assert.equal(p.uses.length, 1); assert.deepEqual(Object.keys(p.pull), ['1']); });
 test('rubbish is refused', () => { for (const x of [null, 1, {}, [], { v: 1 }]) assert.throws(() => clean(x)); });
+test('only safe addresses of raiders are kept', () => {
+  const r = raid(); r.ids = { testy: 114343979, 'two words': 'eu/pvp', a: 'javascript:1', b: 'eu/../x', c: 'eu/x"><b>', d: -1, e: {}, f: 'eu/x/y' };
+  assert.deepEqual(clean(r).ids, { testy: 114343979, 'two words': 'eu/pvp' });
+});

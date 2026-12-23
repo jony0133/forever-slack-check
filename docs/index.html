@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forever Slackers</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cstyle%3Epath%7Bfill%3Anone%3Bstroke%3A%2323282b%3Bstroke-width%3A2.6%7D%40media(prefers-color-scheme%3Adark)%7Bpath%7Bstroke%3A%23f1f3ef%7D%7D%3C%2Fstyle%3E%3Cpath%20stroke-linecap%3D%22round%22%20d%3D%22M6.5%205C0%2011%200%2021%206.5%2027M25.5%205C32%2011%2032%2021%2025.5%2027%22%2F%3E%3Cpath%20stroke-width%3D%222.4%22%20d%3D%22M7.2%2017%2010.2%2011.5%2013.2%2017M18.8%2017%2021.8%2011.5%2024.8%2017%22%2F%3E%3C%2Fsvg%3E">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://assets.rpglogs.com; connect-src 'self' https://www.warcraftlogs.com https://assets.rpglogs.com https://nether.wowhead.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -142,10 +143,9 @@ table{border-collapse:separate;border-spacing:0;font-size:14px;margin:0}
 .bag .st,.bag .cat th:not(.corner){border-left:6px solid #0c0a08}.bag td{background:#ffffff06}
 .bag td.up{background:#ffd10012}.bag tbody tr:hover td.up{background:#ffd10026}.bag .st.up,.bag .cat th.up:not(.corner){border-left-width:12px}
 /* Pointing at a header lights its column, or every column of its section, the way a row lights up */
-/* The light fades out to both sides; .l and .r mark the outer columns */
 @property --hot{syntax:"<color>";inherits:false;initial-value:#fff0}
-.bag.bag tbody td,.bag.bag .cn th{background-image:linear-gradient(90deg,var(--l,var(--hot)),var(--hot) 45%,var(--hot) 55%,var(--r,var(--hot)));transition:--hot .2s ease-out}
-.bag .l{--l:#fff0}.bag .r{--r:#fff0}.bag .hot{--hot:#ffffff1f}.bag .up.hot{--hot:#ffe2661f}
+.bag.bag tbody td,.bag.bag .cn th,.bag.bag .cat th:not(.corner){background-image:linear-gradient(var(--hot),var(--hot))!important;transition:--hot .18s ease-out}
+.bag .hot,.bag .up.hot{--hot:#ffffff14}
 .bag thead th>span{transition:filter .2s}.bag thead th.hot>span{filter:brightness(1.25)}
 .cell{display:flex;gap:4px;align-items:center;justify-content:center}
 .cell .ib{--z:32px}
@@ -300,7 +300,7 @@ section{scroll-margin-top:100vh}
 <main class="win">
   <span class="port" id="port"></span>
   <header class="tt"><div><h1>Forever Slackers</h1><p class="sub" id="sub">Loading the raid…</p></div>
-    <div class="act"><form id="find" hidden><input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Log / Guild / Character name" aria-label="Log link, guild or character name" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><div id="hits" popover="manual"></div></form><select id="raid" aria-label="Raid" hidden></select><a class="btn" id="log" target="_blank" rel="noopener" hidden>Open the log</a><button class="btn" id="save" hidden>Save as file</button><button class="btn" id="add">Scan a log</button></div></header>
+    <div class="act"><form id="find" hidden><input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Log / Guild / Character name" aria-label="Log link, guild or character name" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><button class="btn" id="go" hidden>Scan log</button><div id="hits" popover="manual"></div></form><select id="raid" aria-label="Raid" hidden></select><a class="btn" id="log" target="_blank" rel="noopener" hidden>Open the log</a><button class="btn" id="save" hidden>Save as file</button><button class="btn" id="add">Scan a log</button></div></header>
   <section id="enchants" role="tabpanel" aria-labelledby="t-enchants"></section>
   <section id="consumables" role="tabpanel" aria-labelledby="t-consumables" hidden></section>
 </main>

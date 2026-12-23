@@ -20,7 +20,9 @@ async function signIn(next = '') {
 }
 // Back from WarcraftLogs: the address holds a code that works once. It is taken out of the address at once.
 const back = (async () => {
-  const q = new URLSearchParams(location.search), was = get(P, sessionStorage); if (!q.has('state') || !q.has('code') && !q.has('error')) return {};
+  const q = new URLSearchParams(location.search), was = get(P, sessionStorage);
+  // Came back without signing in: the link is kept, so it can be started again.
+  if (!q.has('state') || !q.has('code') && !q.has('error')) { put(P, null, sessionStorage); return was?.next && Date.now() - was.at < 36e5 ? { left: was.next } : {}; }
   history.replaceState(null, '', location.pathname + location.hash); put(P, null, sessionStorage);
   if (!was || was.state !== q.get('state')) return { error: 'That sign-in was not started here, or it is too old. Try again.' };
   if (q.has('error')) return { next: was.next, error: q.get('error') === 'access_denied' ? 'You did not allow it on WarcraftLogs, so the log was not read.' : 'WarcraftLogs could not sign you in (' + q.get('error').replace(/[^\w ]/g, '').slice(0, 40) + ').' };
@@ -73,6 +75,13 @@ window.WEB = {
     const [raid, by] = await Promise.all([m.readLog(q, c, say, () => signal.aborted), q('query($code: String) { reportData { report(code: $code) { owner { name } } } }', { code: c }).then(x => x.reportData.report?.owner?.name || '').catch(() => '')]);
     if (!signal.aborted) await keep({ ...raid, by });
   },
+  // Raids read before their raiders' pages were kept get them when the roster is opened.
+  ids: async c => {
+    await ready; const x = kept[c]; if (!x || x.r.ids || !token()) return x?.r.ids || {};
+    const l = (await query('query($code: String) { reportData { report(code: $code) { rankedCharacters { id name } } } }', { code: c })).reportData.report?.rankedCharacters || [];
+    x.r = (await checked).clean({ ...x.r, ids: Object.fromEntries(l.filter(a => a?.name).map(a => [a.name.toLowerCase(), a.id])) }); put(L, kept); return x.r.ids;
+  },
+  remove: async c => { await ready; delete kept[c]; if (!put(L, kept)) throw Error('The browser did not delete it.'); },
   // The address of an opened raid is a link others can open.
   at: c => history.replaceState(null, '', location.pathname + (isCode(c) ? '?log=' + c : '') + location.hash),
   log: () => { const c = new URLSearchParams(location.search).get('log'); return isCode(c) ? c : ''; },

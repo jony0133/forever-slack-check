@@ -11,7 +11,7 @@ const TWO = unzip(GAME.two), SHIELD = unzip(GAME.shield), HELD = unzip(GAME.held
 const num = n => Math.round(n).toLocaleString('en-US'), clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const icon = (n, q = '') => /^[A-Za-z0-9+/=]+$/.test(ICONS[n] || '') ? `<img class="${q}" src="data:image/jpeg;base64,${ICONS[n]}" alt="">` : '<span class="noi"></span>';
 // Kept before anything is drawn, so "Save as file" can build a copy of this page with one raid inside.
-const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://assets.rpglogs.com; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">' + [...document.querySelectorAll('link[href^="https://fonts.g"]')].map(e => e.outerHTML).join('') + '<style id="css">' + $('#css').textContent + '</style>', body: $('#app').outerHTML + [...document.querySelectorAll('#tip,#side,#pop')].map(e => e.outerHTML).join('') };
+const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://assets.rpglogs.com; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">' + [...document.querySelectorAll('link[href^="https://fonts.g"],link[rel=icon]')].map(e => e.outerHTML).join('') + '<style id="css">' + $('#css').textContent + '</style>', body: $('#app').outerHTML + [...document.querySelectorAll('#tip,#side,#pop')].map(e => e.outerHTML).join('') };
 const SAVED = window.SAVED_RAID, WEB = SAVED ? null : window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
 // R is the raid being drawn. With several logs open, enchants use one of them (GEAR) and consumables all of them together (MIX).
 let RAIDS = [], GEAR = null, MIX = null;
@@ -26,7 +26,8 @@ function enchName(id, key) {
   const short = n.replace(/^Enchant .*? - /, '');
   return g[0].toLowerCase().includes(short.toLowerCase()) ? g[0] : `${short} (${g[0]})`;
 }
-const specOf = (p, f) => RULES.player[p.name] || (p.spec[f] ? p.cls + '-' + p.spec[f] : '');
+// WarcraftLogs calls a feral druid "Guardian" on pulls as a bear. It is one spec, so it counts as one.
+const specOf = (p, f) => RULES.player[p.name] || (p.spec[f] ? p.cls + '-' + (p.spec[f] === 'Guardian' ? 'Feral' : p.spec[f]) : '');
 const specName = s => s.split('-')[1]?.replace(/([a-z])([A-Z])/g, '$1 $2') || '';
 // ok = fine, bad = missing or not the best, opt = may stay empty, none = cannot be enchanted. also = every spec the raider played.
 const fineFor = (spec, key, ench) => { const r = RULES.spec[spec]?.[key]; return !!r && (r[0].includes(ench) || r[1].includes(ench)); };
@@ -96,6 +97,8 @@ function elsewhere(p) {
   return l.length ? `<span class="oth" data-tip="${E('<b>No enchant in other raids</b>' + l.map(([r, n]) => `<p class="o">${E(raidName(r))}: ${n}</p>`).join(''))}">+${l.length}<span class="sr"> other raids with missing enchants</span></span>` : '';
 }
 const raidName = r => `${r.zone.replace(/^The /, '')}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+// What the list shows of a slot: the item worn most, and others only if they have a warning. A swap with nothing wrong stays out.
+const shownIn = all => all.filter(o => o.item === all[0].item || all.some(x => x.item === o.item && x.j.st === 'bad'));
 function drawEnchants() {
   const rows = R.players.filter(p => Object.keys(p.pull).length).map(p => { const a = issues(p); return { p, w: wornBy(p), nb: new Set(a.map(x => x.i)).size }; })
     .sort((a, b) => b.nb - a.nb || a.p.name.localeCompare(b.p.name));
@@ -106,15 +109,15 @@ function drawEnchants() {
     const total = Object.keys(r.p.pull).length, 
       // The hover lists only items with a warning. A slot without one shows just the item worn most, so BIS swaps stay out of it.
       bad = all.filter(o => o.j.st === 'bad'), tip = E(bad.length ? slotTip(bad, i, total, specs(r.p).length > 1) : slotTip(all.slice(0, 1), i, all[0].n, false)), one = (o, l, k) => pic(icon(itemOf(o.item)[3]), l, Q(itemOf(o.item)), k && k < total ? `<span class="ct">${k}/${total}</span>` : '');
-    // Several items in this slot: all of them side by side, warnings first, each with its own tooltip.
-    const each = [...hit, ...all.filter(o => !hit.some(h => h.item === o.item))].filter((o, k, a) => a.findIndex(x => x.item === o.item) === k);
+    // Several items to show in this slot: side by side, warnings first, each with its own tooltip.
+    const each = [...hit, ...shownIn(all).filter(o => !hit.some(h => h.item === o.item))].filter((o, k, a) => a.findIndex(x => x.item === o.item) === k);
     if (each.length > 1 && !dot) return `<span class="sl many"><span class="im">${each.map(o => { const same = all.filter(x => x.item === o.item), warn = hit.includes(o), n = same.filter(x => !warn || x.j.st === 'bad').reduce((t, x) => t + x.n, 0);
       return pic(icon(itemOf(o.item)[3]), warn ? LOOK(o) : 'fine', Q(itemOf(o.item)), `<span class="ct">${n}<s>/${total}</s></span>`, E(slotTip(warn ? same.filter(x => x.j.st === 'bad') : same, i, total, specs(r.p).length > 1))); }).join('')}</span><span class="lb">${SLOT[i]}</span>${hit.length ? `<span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span>` : ''}</span>`;
     if (!hit.length) return `<span class="sl" data-tip="${tip}">${dot ? '<span class="dot"></span>' : one(all[0], 'fine')}</span>`;
     return `<span class="sl" data-tip="${tip}"><span class="im">${hit.slice(0, 1).map(o => one(o, LOOK(o), all.filter(x => x.item === o.item && x.j.st === 'bad').reduce((s, x) => s + x.n, 0))).join('')}</span><span class="lb">${SLOT[i]}</span><span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span></span>`;
   };
   // A column is as wide as its fullest slot needs.
-  const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set(r.w[i].map(o => o.item)).size)));
+  const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set((r.w[i].length ? shownIn(r.w[i]) : []).map(o => o.item)).size)));
   const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
   $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh" aria-hidden="true"><span>Raider</span>${cols.map(i => `<span>${SLOT[i]}</span>`).join('')}</div>` +
     rows.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
@@ -316,11 +319,10 @@ function lightColumns(th) {
   if (th === hotTh) return; hotTh = th;
   for (const x of document.querySelectorAll('.bag .hot')) x.classList.remove('hot');
   if (!th) return;
-  for (const x of document.querySelectorAll('.bag .l,.bag .r')) x.classList.remove('l', 'r');
   const [cats, cols] = th.closest('thead').rows; let from = [...cols.cells].indexOf(th), n = 1;
   if (from < 0) { from = 0; for (const c of cats.cells) { if (c === th) break; if (!c.matches('.corner')) from += c.colSpan; } n = th.colSpan; }
   th.classList.add('hot');
-  for (let i = from; i < from + n; i++) { const c = ['hot', ...(i === from ? ['l'] : []), ...(i === from + n - 1 ? ['r'] : [])]; cols.cells[i].classList.add(...c); for (const tr of th.closest('table').tBodies[0].rows) tr.cells[i + 1].classList.add(...c); }
+  for (let i = from; i < from + n; i++) { cols.cells[i].classList.add('hot'); for (const tr of th.closest('table').tBodies[0].rows) tr.cells[i + 1].classList.add('hot'); }
 }
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') lightColumns(e.target.closest?.('.bag thead th:not(.corner)') || null); });
 document.documentElement.addEventListener('pointerleave', () => lightColumns(null));
@@ -350,6 +352,7 @@ document.addEventListener('error', e => { if (e.target.tagName === 'IMG') { cons
 
 // ---------- raids ----------
 const LS = 'raid-checker-local', mine = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
+const GONE = 'slack-bot-deleted', gone = () => { try { return [].concat(JSON.parse(localStorage.getItem(GONE)) || []); } catch { return []; } };
 const day = t => new Date(+t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 function valid(r) { return r?.v === 1 && /^[A-Za-z0-9]{16}$/.test(r.code) && Array.isArray(r.players) && r.players.length && Array.isArray(r.fights) && r.items && r.ab && r.ench && r.players.every(p => p.sets && p.pull && p.spec && Array.isArray(p.uses)); }
 function picker() {
@@ -447,17 +450,24 @@ const listing = r => { const b = r.fights.filter(isBoss); return { code: r.code,
 const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED, music: false,
   tri: TRI, quest,
   countWarn: r => r.players.filter(p => Object.keys(p.pull).length).reduce((n, p) => n + new Set(issues(p).map(x => x.i)).size, 0),
+  // The raiders of a log with their spec, in the colour of their class. A name opens the raider's own page on WarcraftLogs.
+  roster: async code => {
+    const r = await BOT.raid(code), ids = r.ids || (WEB && await WEB.ids(code).catch(() => 0)) || {}, l = [...r.players].sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name));
+    const to = p => { const k = p.name.toLowerCase(), x = Object.hasOwn(ids, k) ? ids[k] : 0; return typeof x === 'string' ? x + '/' + encodeURIComponent(k) : x ? 'id/' + +x : ''; };
+    return `<div class="ro3" style="--r:${Math.ceil(l.length / (l.length > 26 ? 3 : l.length > 12 ? 2 : 1))}">${l.map(p => { const u = to(p), h = specIcon(p) + `<b>${E(p.name)}</b>`; return u ? `<a href="https://forever.warcraftlogs.com/character/${E(u)}" target="_blank" rel="noopener noreferrer" style="${col(p)}">${h}</a>` : `<span style="${col(p)}">${h}</span>`; }).join('')}</div>`; },
   raid: async code => WEB ? WEB.ask(`raids/${code}.json`) : list.some(x => x.code === code) || LOCAL ? (await fetch(`raids/${code}.json`)).json() : mine()[code],
-  imports: async () => { if (WEB) return WEB.ask('raids/index.json'); const l = await fetch('raids/index.json').then(r => r.json()).catch(() => []); return LOCAL ? l : [...l, ...Object.values(mine()).filter(r => valid(r) && !l.some(x => x.code === r.code)).map(listing)].sort((a, b) => b.date - a.date); },
+  // Raids that came with the page cannot be deleted, so this browser hides them.
+  remove: async codes => { for (const c of codes) { if (WEB) await WEB.remove(c); else if (LOCAL) await ask('api/remove?code=' + c, { method: 'POST' }); else { const m = mine(); delete m[c]; localStorage.setItem(LS, JSON.stringify(m)); localStorage.setItem(GONE, JSON.stringify([...gone(), c])); } list = list.filter(x => x.code !== c); } picker(); },
+  imports: async () => { if (WEB) return WEB.ask('raids/index.json'); const l = await fetch('raids/index.json').then(r => r.json()).catch(() => []); return LOCAL ? l : [...l.filter(x => !gone().includes(x.code)), ...Object.values(mine()).filter(r => valid(r) && !l.some(x => x.code === r.code)).map(listing)].sort((a, b) => b.date - a.date); },
   open: async code => { if (FIELD) return readOne(code); await load(code); picker(); } };
 const ask = async (u, o) => { if (WEB) return WEB.ask(u); const r = await fetch(u, o).catch(() => null); if (!r) throw Error('The Forever Slackers program is not running. Start it again, then reload this page.'); const j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
 const LATEST = 'Latest raid', TOP = [['Onyxia’s Lair', /onyxia/i, 'zone-1001'], ['Barrow Deeps', /barrow/i, 'zone-3003'], ['Hyjal', /hyjal/i, 'zone-3002']], tilePic = n => `<img class="zi" src="${UI_ICONS[n] || ''}" alt="">`;
 let next = '', stop = null;
 function openKey(msg = '') {
   if (WEB?.client()) {
-    quest('Sign in with WarcraftLogs', `${msg ? `<p id="msg" role="status">${E(msg)}</p>` : ''}<p>Forever Slackers reads the log with your own WarcraftLogs account. You sign in on their site, and Forever Slackers never sees your password.</p><button type="button" class="btn go" id="signin">Continue to WarcraftLogs</button><p class="fine">You come back here by yourself and the log opens.</p>${WEB.fixed ? '' : '<p class="fine">Did WarcraftLogs answer “invalid_client”? Then the client ID or its redirect URL is wrong. <button type="button" class="lnk" id="other">Use another client ID</button></p>'}`);
+    quest('Sign in to read logs', `${msg ? `<p id="msg" role="status">${E(msg)}</p>` : ''}<button type="button" class="btn go" id="signin">Continue with WarcraftLogs<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button><p class="fine">Your password stays with them.</p>${WEB.fixed ? '' : '<p class="fine">Did WarcraftLogs answer “invalid_client”? Then the client ID or its redirect URL is wrong. <button type="button" class="lnk" id="other">Use another client ID</button></p>'}`);
     if (!WEB.fixed) $('#other').onclick = () => { WEB.setClient(null); openKey(); };
-    $('#signin').onclick = e => { e.target.disabled = true; WEB.signIn(next).catch(x => { e.target.disabled = false; quest('That did not work', `<p>${E(x.message)}</p>`); }); }; return $('#signin').focus();
+    $('#signin').onclick = e => { const b = e.currentTarget; b.disabled = true; WEB.signIn(next).catch(x => { b.disabled = false; quest('That did not work', `<p>${E(x.message)}</p>`); }); }; return $('#signin').focus();
   }
   if (WEB) {
     quest('Set up signing in', `<p>Once, by the owner of this page. It has to be a new client: the one with a secret does not work here.</p><ol><li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Forever Slackers. Visitors see that name.</li><li>Use this redirect URL: <code>${E(WEB.home)}</code></li><li>Turn “Public Client” on, then click Create.</li><li>Paste the client ID here. There is no secret to paste.</li></ol><form id="webf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p>`); return $('#k').focus();
@@ -481,6 +491,10 @@ function trouble(e, again) { if (e.message === 'key' || /accept the client/.test
 // Players by name while typing, one group per server, like the search on WarcraftLogs. A pasted link opens by itself.
 const MIN = 3; let asking = 0, timer = 0, at = -1;
 const letters = t => t.replace(/[^\p{L}\p{N}]/gu, '').length, isLink = t => /^https?:|warcraftlogs\.com|\//i.test(t);
+addEventListener('pageshow', e => { if (e.persisted && $('#signin')) $('#signin').disabled = false; }); // back from WarcraftLogs without signing in
+// A pasted link opens by itself. The button is there to start it again, if its window was closed.
+const isLog = t => isLink(t) || /^(?=\S*\d)[A-Za-z0-9]{16}$/.test(t);
+function goBtn() { const g = $('#go'), on = isLog($('#q').value.trim()); if (g.hidden !== on) return; g.hidden = !on; if (on) fade('#go'); }
 function hideHits() { asking++; clearTimeout(timer); at = -1; if ($('#hits')?.matches(':popover-open')) $('#hits').hidePopover(); $('#q').setAttribute('aria-expanded', false); $('#q').removeAttribute('aria-activedescendant'); }
 function placeHits() {
   const h = $('#hits'), q = $('#q').getBoundingClientRect(), up = q.top > innerHeight / 2, w = Math.min(innerWidth - 16, Math.max(q.width, 400));
@@ -512,7 +526,8 @@ function live() {
 function choose(b) { hideHits(); find('https://forever.warcraftlogs.com/' + (b.dataset.guild ? 'guild/id/' + b.dataset.guild : 'character/id/' + b.dataset.id)); }
 if (FIELD) {
   const q = $('#q'), h = $('#hits');
-  q.addEventListener('input', e => { const t = q.value; if (/reports\/(?:a:)?[A-Za-z0-9]{16}(?![A-Za-z0-9])/.test(t) || e.inputType === 'insertFromPaste' && (isLink(t) || /^\s*(?=\S*\d)[A-Za-z0-9]{16}\s*$/.test(t))) { hideHits(); find(t); } else live(); });
+  $('#pop').addEventListener('close', goBtn);
+  q.addEventListener('input', e => { const t = q.value; goBtn(); if (/reports\/(?:a:)?[A-Za-z0-9]{16}(?![A-Za-z0-9])/.test(t) || e.inputType === 'insertFromPaste' && (isLink(t) || /^\s*(?=\S*\d)[A-Za-z0-9]{16}\s*$/.test(t))) { hideHits(); find(t); } else live(); });
   q.addEventListener('keydown', e => { const open = h.matches(':popover-open'); if (open && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); mark(at + (e.key === 'ArrowDown' ? 1 : -1)); } else if (open && e.key === 'Escape') { e.preventDefault(); hideHits(); } });
   q.addEventListener('focus', live); q.addEventListener('blur', hideHits);
   h.addEventListener('pointerdown', e => e.preventDefault()); h.addEventListener('mousedown', e => e.preventDefault());
@@ -547,12 +562,12 @@ async function readOne(code) {
     }
     const [raid, icons] = await Promise.all([ask(`raids/${code}.json`), ask(`raids/${code}.icons.json`).catch(() => ({}))]);
     if (!valid(raid)) throw Error('This log has no raid the checker can read.');
-    addIcons({ icons }); show(raid); picker(); WEB?.at(code); $('#q').value = ''; shut($('#pop')); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
+    addIcons({ icons }); show(raid); picker(); WEB?.at(code); $('#q').value = ''; goBtn(); shut($('#pop')); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
   } catch (e) { if (!my.signal.aborted) trouble(e, 'reports/' + code); }
 }
 $('#pop').addEventListener('close', () => { stop?.abort(); });
 document.addEventListener('submit', async e => {
-  if (e.target.id === 'find') { e.preventDefault(); const b = $('#hits button.on'); if (b && $('#hits').matches(':popover-open')) choose(b); else if (isLink($('#q').value)) find($('#q').value); else live(); }
+  if (e.target.id === 'find') { e.preventDefault(); const b = $('#hits button.on'); if (b && $('#hits').matches(':popover-open')) choose(b); else if (isLog($('#q').value.trim())) find($('#q').value); else live(); }
   if (e.target.id === 'webf') { e.preventDefault(); const id = $('#k').value.trim(); if (!/^[\w-]{8,80}$/.test(id)) return $('#msg').textContent = 'Paste the client ID exactly as WarcraftLogs shows it.'; WEB.setClient(id); openKey(); }
   if (e.target.id === 'keyf') { e.preventDefault(); $('#msg').textContent = 'Checking with WarcraftLogs…';
     try { await ask('api/key', { method: 'POST', body: JSON.stringify({ id: $('#k').value, secret: $('#k2').value }) }); const n = next; next = ''; n ? find(n) : shut($('#pop')); } catch (x) { $('#msg').textContent = x.message; } }
@@ -561,11 +576,11 @@ document.addEventListener('submit', async e => {
 function addRaid(text) {
   let r; try { r = JSON.parse(text); } catch {}
   if (!valid(r)) { if (!$('#msg')) openAdd(); $('#msg').textContent = 'That is not raid data. Click “Copy and open Forever Slackers” on the log first.'; return; }
-  const keep = x => { const m = mine(); m[r.code] = x; localStorage.setItem(LS, JSON.stringify(m)); };
+  const keep = x => { localStorage.setItem(GONE, JSON.stringify(gone().filter(c => c !== r.code))); const m = mine(); m[r.code] = x; localStorage.setItem(LS, JSON.stringify(m)); };
   try { keep(r); } catch { try { keep({ ...r, icons: undefined }); } catch {} } // full storage: keep it without pictures
   addIcons(r); show(r); picker(); $('#raid').value = r.code; for (const d of document.querySelectorAll('dialog')) shut(d); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
 }
-if (!SAVED) document.addEventListener('paste', e => { const t = e.clipboardData?.getData('text'); if (!t || e.target.closest?.('input')) return; e.preventDefault(); if (FIELD && (WEB || t.length < 5000)) { $('#q').value = t.trim().slice(0, 300); find(t.slice(0, 5000)); } else addRaid(t); });
+if (!SAVED) document.addEventListener('paste', e => { const t = e.clipboardData?.getData('text'); if (!t || e.target.closest?.('input')) return; e.preventDefault(); if (FIELD && (WEB || t.length < 5000)) { if (!isLink(t)) BOT.home?.(); $('#q').value = t.trim().slice(0, 300); find(t.slice(0, 5000)); } else addRaid(t); });
 document.addEventListener('click', e => { if (e.target.closest('#bm')) { e.preventDefault(); $('#msg').textContent = 'Drag it to the bookmarks bar, then click it there on a log.'; } });
 // One tooltip for the roster and the consumables. A mouse shows it on hover, a finger by tapping a consumable.
 function hideTip() { if (!tipOn) return; $('#tip').classList.remove('on'); tipOn = null; }
@@ -615,8 +630,8 @@ if (WEB) { $('#find').hidden = false; $('#add').hidden = true; $('#q').placehold
 else if (LOCAL) { $('#find').hidden = false; $('#add').hidden = true; ask('api/state').then(s => s.key || openKey()).catch(() => {}); } else $('#find').remove();
 if (SAVED) { $('#add').remove(); const l = [].concat(SAVED); if (l.length && l.every(valid)) { l.forEach(addIcons); show(l); } else $('#sub').textContent = 'This file is damaged.'; }
 else if (WEB) WEB.back.then(async b => {
-  list = await ask('raids/index.json'); const go = b.next || (WEB.log() && 'reports/' + WEB.log()); picker(); if (b.error) { next = b.next || ''; openKey(b.error); } else if (go) { if (document.readyState !== 'complete') await new Promise(ok => addEventListener('load', ok, { once: true })); dispatchEvent(new Event('opening')); return find(go); }
+  list = await ask('raids/index.json'); const go = b.next || (WEB.log() && 'reports/' + WEB.log()); picker(); const kept = b.next || b.left; if (kept) $('#q').value = /^reports\//.test(kept) ? 'https://forever.warcraftlogs.com/' + kept : kept; goBtn(); if (b.error) { next = b.next || ''; openKey(b.error); } else if (go) { if (document.readyState !== 'complete') await new Promise(ok => addEventListener('load', ok, { once: true })); dispatchEvent(new Event('opening')); return find(go); }
   list.length ? await load(list[0].code) : blank(); picker(); if (!WEB.client()) openKey();
 });
-else fetch('raids/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(l => { list = l; const all = picker(); if (all.length) load(all[0].code); else blank(); });
+else fetch('raids/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(l => { list = l.filter(x => !gone().includes(x.code)); const all = picker(); if (all.length) load(all[0].code); else blank(); });
 }

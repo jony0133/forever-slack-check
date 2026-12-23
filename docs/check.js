@@ -30,6 +30,8 @@ export function clean(r) {
       ab: byId(r.ab, a => [text(a[0]), picture(a[1])]), items: byId(r.items, i => [text(i[0]), num(+i[1] || 0), num(+i[2] || 0), picture(i[3])]), ench: byId(r.ench, e => text(e)) };
     if (!out.players.length || !fights.length) throw Error('empty');
     if (r.by) out.by = text(r.by, 40);
+    // Where each raider's own page is on WarcraftLogs: an ID, or region/server
+    if (r.ids && typeof r.ids === 'object') out.ids = Object.fromEntries(Object.entries(r.ids).slice(0, MAX.players).filter(([, v]) => Number.isSafeInteger(v) && v > 0 || typeof v === 'string' && /^[a-z]{2}\/[\p{L}\p{N}-]{1,40}$/u.test(v)).map(([k, v]) => [text(k, 40), v]));
     return out;
   } catch { throw Error('This log has data the page cannot read.'); }
 }

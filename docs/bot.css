@@ -353,5 +353,11 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3 .bag:not(.few) .cat th.up b{font-size:20px}
 /* Enchants: everything in a slot's column stands on the middle of it, also several items side by side */
 @media(min-width:900px){.b3 #enchants .sl{justify-content:center;min-width:0}.b3 #enchants .sl .dot{margin-inline:0}.b3 #enchants .many .im{margin-inline:0;flex:none}.b3 #enchants .rh>span:not(.r0){text-align:center}}
+/* The section names have a lighter band of their own, with a line under it and more air above the icons */
+.b3 .bag .cat th:not(.corner){height:38px;padding:0;background:#24282c!important;border-bottom:1px solid #ffffff1f;vertical-align:middle}.b3 .bag .cat th:not(.corner)>span{padding-block:0}
+.b3 .bag .cn th{top:38px}.b3 .few .cat th.up b{font-size:12px;line-height:12px}.b3 .bag:not(.few) .cn th{height:56px}
+/* The highlight of a hovered column starts with slightly rounded corners: on the icon, or on the section name when a whole section lights up */
+.b3 .bag.bag thead th:not(.corner){background-image:none!important}.b3 .bag thead th:not(.corner)::before{content:"";position:absolute;inset:0;z-index:-1;--hot:inherit;background:var(--hot);pointer-events:none}
+.b3 .bag thead:not(:has(.cat .hot)) .cn th::before,.b3 .bag .cat th::before{border-radius:6px 6px 0 0}
 /* The longer name gets a smaller title */
 .b3.start .hero h1{font-size:clamp(34px,5.8vh,50px)}

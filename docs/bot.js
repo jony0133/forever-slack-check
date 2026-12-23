@@ -12,9 +12,8 @@ const emoji = '<svg class="bot" viewBox="12 2 96 58" role="img" aria-label="(^^)
 const win = $('.win'), tt = $('.tt'), h1 = tt.querySelector('h1'), sub = $('#sub'), act = tt.querySelector('.act'), tabs = $('.tabs'), port = $('#port');
 h1.innerHTML = 'Forever Slackers';
 const X = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
-// The raid is the headline. It is also the button of the raid picker. The select behind it only holds the choice.
-const box = el('raids'), cards = el('cards'), sel = $('#raid'), pk = document.createElement('button'); pk.type = 'button'; pk.className = 'pk3'; pk.setAttribute('aria-haspopup', 'menu'); pk.setAttribute('aria-expanded', 'false'); pk.setAttribute('aria-label', 'Choose another raid');
-box.append(cards, sel, pk); sub.classList.add('sr'); tt.append(sub);
+// The raid is the headline. Another one is picked with "Other imports", the same window as on the start page.
+const box = el('raids'), cards = el('cards'), sel = $('#raid'); box.append(cards, sel); sub.classList.add('sr'); tt.append(sub);
 const PICS = { 'Onyxia\'s Lair': 'zone-1001', 'Barrow Deeps': 'zone-3003', 'Hyjal Summit': 'zone-3002' };
 const day3 = r => new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 // The raid's picture, and the same one large and soft behind the header
@@ -23,7 +22,7 @@ const cross = '<svg viewBox="0 0 32 32" preserveAspectRatio="none" aria-hidden="
 const pips = r => `<span class="pips">${r.bosses.map(([n, k, p, f]) => `<i class="${k ? 'k' : f ? 'f' : ''}" role="img" aria-label="${X(n)}, ${k ? 'killed' : f ? 'not killed' : 'not fought'}" data-name="${X(n)}">${UI_ICONS[p] ? `<img src="${UI_ICONS[p]}" alt="">` : ''}${k ? cross : ''}</i>`).join('')}</span>`, kills = r => r.bosses.filter(b => b[1]).length;
 function draw() {
   const rs = BOT.raids; if (!rs) return; const many = rs.length > 1;
-  box.classList.toggle('many', many); box.classList.toggle('can', !sel.hidden);
+  box.classList.toggle('many', many);
   cards.innerHTML = rs.map(r => `<div class="rd">${face4(r)}<div class="what"><strong>${X(r.zone)}<time>${day3(r)}</time></strong>${many ? `<small>${kills(r)} of ${r.bosses.length} bosses</small>` : `<span class="ln">${pips(r)}</span>`}</div></div>`).join('');
 }
 addEventListener('raids', () => { draw(); cards.animate([{ opacity: 0 }, { opacity: 1 }], 250); });
@@ -66,20 +65,6 @@ const title = tt.querySelector('div');
     return once3.map(r => { const d = new Date(r.date), zone = r.zone.replace(/^The /, '');
       return { ...r, zone, at: d, meta: flat([zone, r.by || '', r.code, d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })].join(' ')) }; });
   }
-  // The raid picker: a menu under the headline with the same raids as Previous imports. Arrow keys, Enter and Esc work.
-  const pm = el('pm3'); pm.popover = 'auto'; pm.setAttribute('role', 'menu'); pm.setAttribute('aria-label', 'Raids'); box.append(pm); let shutAt = 0;
-  pm.addEventListener('beforetoggle', e => { const o = e.newState === 'open'; pk.setAttribute('aria-expanded', o); box.classList.toggle('open', o); if (!o) shutAt = Date.now(); });
-  pk.onclick = async () => {
-    if (Date.now() - shutAt < 250) return; const has = [...sel.options].map(o => o.value), rows = every((await BOT.imports()).filter(r => has.includes(r.code)));
-    pm.innerHTML = rows.map(r => { const z = PICS[r.zone] || '', on = r.codes.includes(sel.value), n = Math.max(RULES.bossList[r.zone]?.length || 0, (r.bosses || []).length, r.kills);
-      return `<button type="button" role="menuitemradio" aria-checked="${on}" class="${z}" data-code="${X(r.code)}"><span class="pi3">${z ? `<img src="${UI_ICONS[z]}" alt="">` : ''}</span><span class="pn3"><b>${X(r.zone)}</b><small>${r.kills}/${n} ${n === 1 ? 'boss' : 'bosses'}</small></span><time>${when(r.at)}</time></button>`; }).join('');
-    pm.showPopover(); const a = box.getBoundingClientRect(), w = Math.min(innerWidth - 20, Math.max(330, Math.min(a.width, 420))); pm.style.width = w + 'px'; pm.style.left = Math.max(10, Math.min(innerWidth - 10 - w, a.left)) + 'px'; pm.style.top = a.bottom + 8 + 'px'; pm.style.maxHeight = Math.max(160, innerHeight - a.bottom - 24) + 'px';
-    if (!still) pm.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
-    (pm.querySelector('[aria-checked=true]') || pm.firstChild)?.focus({ preventScroll: true });
-  };
-  pm.onclick = e => { const b = e.target.closest('button'); if (!b) return; pm.hidePopover(); if (b.getAttribute('aria-checked') === 'true') return; sel.value = b.dataset.code; sel.dispatchEvent(new Event('change')); };
-  pm.onkeydown = e => { const l = [...pm.children], k = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (k) { e.preventDefault(); l[(l.indexOf(document.activeElement) + k + l.length) % l.length].focus(); } if (e.key === 'Tab') pm.hidePopover(); };
-  addEventListener('resize', () => { if (pm.matches(':popover-open')) pm.hidePopover(); });
   // Enchant warnings per log: the numbers of its raiders on the Enchants tab added up. Counted once, and again when the rules change.
   const WK = 'slack-bot-warnings', wv = [...JSON.stringify(RULES)].reduce((h, c) => (h * 31 + c.charCodeAt()) | 0, 7);
   let warns = {}; try { const w = JSON.parse(localStorage.getItem(WK)); if (w?.v === wv) warns = w.n; } catch {}
@@ -143,15 +128,16 @@ const title = tt.querySelector('div');
     box3.onpointermove = e => { if (e.pointerType !== 'touch') { const p = e.target.closest('.ppl'); if (p) { roOn(p); left = false; } else if (roOf && !left) { left = true; roLate(); } } const b = e.target.closest('.im3')?.firstChild; if (b && !mnOf && Date.now() - keys > 400) sel3(bars().indexOf(b)); };
     box3.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
     box3.onpointerleave = () => { if (roOf) roLate(); };
-    box3.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (e.target.closest('.ppl')) { sel3(bars().indexOf(b)); return roOn(e.target.closest('.ppl')); } const d = $('#pop'), code = b.dataset.code; d.addEventListener('close', () => { asked = true; BOT.open(code); }, { once: true }); d.querySelector('.x').click(); };
+    box3.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (e.target.closest('.ppl')) { sel3(bars().indexOf(b)); return roOn(e.target.closest('.ppl')); } const d = $('#pop'), code = b.dataset.code; if (body3.classList.contains('start') || code !== sel.value) d.addEventListener('close', () => { asked = true; BOT.open(code); }, { once: true }); d.querySelector('.x').click(); };
   }
+  const oth3 = document.createElement('button'); oth3.type = 'button'; oth3.className = 'btn oth3'; oth3.textContent = 'Other imports'; oth3.hidden = true; oth3.setAttribute('aria-haspopup', 'dialog'); oth3.onclick = saved3; if (!SAVED) act.prepend(oth3);
   async function list3() {
-    const n = every(await BOT.imports()).length;
+    const n = every(await BOT.imports()).length; oth3.hidden = n < 2;
     old.innerHTML = n ? `<button type="button" aria-haspopup="dialog"><span class="t3">${n === 1 ? 'Previous import' : `Previous ${n} imports`}</span><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg></button>` : '';
   }
   old.onclick = e => { if (e.target.closest('button')) saved3(); };
   addEventListener('opening', () => asked = true); addEventListener('submit', () => asked = true, true); addEventListener('paste', () => asked = true, true); addEventListener('input', () => asked = true, true); addEventListener('click', e => { if (e.target.closest?.('#pop,#hits')) asked = true; }, true);
-  addEventListener('raids', () => { if (asked && body3.classList.contains('start')) settle(); asked = false; });
+  addEventListener('raids', () => { if (asked && body3.classList.contains('start')) settle(); asked = false; if (!SAVED) setTimeout(list3, 400); });
   if (!SAVED) list3();
 }
 draw();

@@ -12,8 +12,9 @@ const emoji = '<svg class="bot" viewBox="12 2 96 58" role="img" aria-label="(^^)
 const win = $('.win'), tt = $('.tt'), h1 = tt.querySelector('h1'), sub = $('#sub'), act = tt.querySelector('.act'), tabs = $('.tabs'), port = $('#port');
 h1.innerHTML = 'Forever Slackers';
 const X = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';');
-// The raid is the headline. Its name is also the raid picker: the real select lies invisibly on top of it.
-const box = el('raids'), cards = el('cards'), sel = $('#raid'); box.append(cards, sel); sub.classList.add('sr'); tt.append(sub);
+// The raid is the headline. It is also the button of the raid picker. The select behind it only holds the choice.
+const box = el('raids'), cards = el('cards'), sel = $('#raid'), pk = document.createElement('button'); pk.type = 'button'; pk.className = 'pk3'; pk.setAttribute('aria-haspopup', 'menu'); pk.setAttribute('aria-expanded', 'false'); pk.setAttribute('aria-label', 'Choose another raid');
+box.append(cards, sel, pk); sub.classList.add('sr'); tt.append(sub);
 const PICS = { 'Onyxia\'s Lair': 'zone-1001', 'Barrow Deeps': 'zone-3003', 'Hyjal Summit': 'zone-3002' };
 const day3 = r => new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 // The raid's picture, and the same one large and soft behind the header
@@ -36,22 +37,13 @@ const title = tt.querySelector('div');
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches, ease = 'cubic-bezier(.55,0,.15,1)';
   const show3 = (e, from, ms, delay) => !still && e.animate([from, {}], { duration: ms, delay, easing: ease, fill: 'backwards' });
   // Leaves the raid. It stays under previous imports.
-  const back2 = document.createElement('button'); back2.type = 'button'; back2.className = 'btn home3'; back2.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.500M7.500 4l-4 4 4 4"/></svg><span>Home</span>'; back2.title = 'Home'; back2.onclick = () => home();
+  const back2 = document.createElement('button'); back2.type = 'button'; back2.className = 'btn home3'; back2.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.500M7.500 4l-4 4 4 4"/></svg><span>Home</span>'; back2.setAttribute('aria-label', 'Home'); back2.onclick = () => home();
   let asked = false, first = true;
-  // The icons beside the name drop into their tabs and get their colour back. Engineering has no tab of its own, so it joins Consumables.
-  function drop3(was) {
-    if (still) return; const mi = [...tabs.children].map(t => t.querySelector('.mi')), to = [mi[0], mi[1], mi[1]];
-    peak.querySelectorAll('img').forEach((img, i) => { const a = was[i], b = to[i]?.getBoundingClientRect(); if (!a?.width || !b?.width) return;
-      const c = img.cloneNode(); c.className = 'fly3'; Object.assign(c.style, { left: a.x + 'px', top: a.y + 'px', width: a.width + 'px', height: a.height + 'px' }); document.body.append(c);
-      const end = { transform: `translate(${b.x - a.x}px,${b.y - a.y}px) scale(${b.width / a.width})`, opacity: i === 2 ? 0 : 1, filter: 'grayscale(0) brightness(1)' };
-      if (i < 2) to[i].animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1290 });
-      c.animate([{ transform: 'none', opacity: 1, filter: 'grayscale(.68)' }, end], { duration: 1080 - i * 40, delay: 90 + i * 70, easing: ease, fill: 'both' }); setTimeout(() => c.remove(), 1300); });
-  }
   function settle() {
-    const wasIcons = [...peak.querySelectorAll('img')].map(e => e.getBoundingClientRect()); body3.classList.remove('start');
+    body3.classList.remove('start');
     tt.prepend(back2); body3.append($('.by3'));
-    // Only the two icons travel, into their tabs. Everything else fades in where it stays.
-    drop3(wasIcons); for (const e of [$('.win'), ...tabs.children]) show3(e, { opacity: 0 }, 420, 60);
+    // Nothing travels. Everything fades in where it stays.
+    for (const e of [$('.win'), ...tabs.children]) show3(e, { opacity: 0 }, 420, 60);
   }
   function home() {
     if (body3.classList.contains('start')) return;
@@ -74,6 +66,20 @@ const title = tt.querySelector('div');
     return once3.map(r => { const d = new Date(r.date), zone = r.zone.replace(/^The /, '');
       return { ...r, zone, at: d, meta: flat([zone, r.by || '', r.code, d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })].join(' ')) }; });
   }
+  // The raid picker: a menu under the headline with the same raids as Previous imports. Arrow keys, Enter and Esc work.
+  const pm = el('pm3'); pm.popover = 'auto'; pm.setAttribute('role', 'menu'); pm.setAttribute('aria-label', 'Raids'); box.append(pm); let shutAt = 0;
+  pm.addEventListener('beforetoggle', e => { const o = e.newState === 'open'; pk.setAttribute('aria-expanded', o); box.classList.toggle('open', o); if (!o) shutAt = Date.now(); });
+  pk.onclick = async () => {
+    if (Date.now() - shutAt < 250) return; const has = [...sel.options].map(o => o.value), rows = every((await BOT.imports()).filter(r => has.includes(r.code)));
+    pm.innerHTML = rows.map(r => { const z = PICS[r.zone] || '', on = r.codes.includes(sel.value), n = Math.max(RULES.bossList[r.zone]?.length || 0, (r.bosses || []).length, r.kills);
+      return `<button type="button" role="menuitemradio" aria-checked="${on}" class="${z}" data-code="${X(r.code)}"><span class="pi3">${z ? `<img src="${UI_ICONS[z]}" alt="">` : ''}</span><span class="pn3"><b>${X(r.zone)}</b><small>${r.kills}/${n} ${n === 1 ? 'boss' : 'bosses'}</small></span><time>${when(r.at)}</time></button>`; }).join('');
+    pm.showPopover(); const a = box.getBoundingClientRect(), w = Math.min(innerWidth - 20, Math.max(330, Math.min(a.width, 420))); pm.style.width = w + 'px'; pm.style.left = Math.max(10, Math.min(innerWidth - 10 - w, a.left)) + 'px'; pm.style.top = a.bottom + 8 + 'px'; pm.style.maxHeight = Math.max(160, innerHeight - a.bottom - 24) + 'px';
+    if (!still) pm.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
+    (pm.querySelector('[aria-checked=true]') || pm.firstChild)?.focus({ preventScroll: true });
+  };
+  pm.onclick = e => { const b = e.target.closest('button'); if (!b) return; pm.hidePopover(); if (b.getAttribute('aria-checked') === 'true') return; sel.value = b.dataset.code; sel.dispatchEvent(new Event('change')); };
+  pm.onkeydown = e => { const l = [...pm.children], k = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (k) { e.preventDefault(); l[(l.indexOf(document.activeElement) + k + l.length) % l.length].focus(); } if (e.key === 'Tab') pm.hidePopover(); };
+  addEventListener('resize', () => { if (pm.matches(':popover-open')) pm.hidePopover(); });
   // Enchant warnings per log: the numbers of its raiders on the Enchants tab added up. Counted once, and again when the rules change.
   const WK = 'slack-bot-warnings', wv = [...JSON.stringify(RULES)].reduce((h, c) => (h * 31 + c.charCodeAt()) | 0, 7);
   let warns = {}; try { const w = JSON.parse(localStorage.getItem(WK)); if (w?.v === wv) warns = w.n; } catch {}

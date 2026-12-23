@@ -12,7 +12,7 @@
 //
 // Sources, December 2026: mmonerds.com per-spec lists (15 Dec), timesaver.gg per-spec table (2 Dec),
 // and what the raiders of two Hyjal logs wear.
-// Lesser Arcanum of Voracity with Stamina, Intellect or Spirit (1507, 1509, 1510) counts as not the best.
+// Lesser Arcanum of Voracity with Stamina or Intellect (1507, 1509) counts as not the best.
 // Warden's Signets (head) are in the game data, but no source for them is confirmed: see alwaysFine.
 {
 const caster = {
@@ -76,7 +76,7 @@ window.RULES = {
   // Fix a player whose spec WarcraftLogs reads wrong: 'Name': 'Warrior-Protection'
   player: {},
   // Always fine on head and legs, for every spec: 1% haste, +8 Strength, +8 Agility, +100 or more health.
-  headLegsFine: [2543, 1506, 1508, 1503],
+  headLegsFine: [2543, 1506, 1508, 1503, 1510],
   // Always fine on boots, for every spec: +7 Agility and both speed enchants.
   feetFine: [1887, 8737, 911],
   // Never a warning when worn, never asked for: Warden's Signets.

@@ -82,13 +82,19 @@ function wornBy(p) {
   return out.map(m => [...m.values()].sort((a, b) => b.n - a.n || RANK[LOOK(a)] - RANK[LOOK(b)]));
 }
 const enchLine = o => o.ench ? enchName(o.ench, o.j.key) : ['bad', 'opt'].includes(o.j.st) ? 'No enchant' : '';
+// What an enchant gives, amount first: "Stamina +8" is "8 Stamina". Crusader and the like keep their name.
+const gives = id => (GAME.ench[id]?.[0] || 'Enchant ' + id).split(/\d.* and .*\d/.test(GAME.ench[id]?.[0]) ? /(, | and |\/)/ : /(, |\/)/).map(t => t.replace(/^\+(\d+%?) (.+)$/, '$1 $2').replace(/^(.+) \+(\d+%?)$/, '$2 $1')).join('').replace(/^[a-z]/, c => c.toUpperCase());
+// The enchant to name next to a weaker one: the best one with the same stat, else the first of the best.
+const aim = o => { const words = id => (GAME.ench[id]?.[0] || '').toLowerCase().match(/\b(?!armor|power|damage|attack|spells?\b)[a-z]{4,}/g) || [], has = words(o.ench), b = o.j.best || []; return b.find(x => words(x).some(w => has.includes(w))) || b[0]; };
+const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3H6c-.8 0-1.500.5-1.800 1.200l-3 7.100c-.1.200-.2.500-.2.700v2c0 1.100.9 2 2 2h6.300l-1 4.600v.3c0 .4.200.8.400 1.100L9.800 23l6.600-6.600c.4-.4.6-.9.6-1.400V5c0-1.100-.9-2-2-2zm4 0v12h4V3z"/></svg>';
+const weaker = o => `<p class="o wk">${DOWN}<span>Is:</span> ${E(gives(o.ench))}</p>${aim(o) ? `<p class="o wk to"><span>Should be:</span> ${E(gives(aim(o)))}</p>` : ''}`;
 // Tooltip for one slot. Items that share an enchant share the lines below their names.
 function slotTip(list, i, all, many, extra = '') {
   const g = [];
-  for (const o of list) { const k = [LOOK(o), enchLine(o)].join('|'), l = g.at(-1); l?.k === k ? l.a.push(o) : g.push({ k, a: [o] }); }
+  for (const o of list) { const k = [LOOK(o), enchLine(o), LOOK(o) === 'low' ? aim(o) : ''].join('|'), l = g.at(-1); l?.k === k ? l.a.push(o) : g.push({ k, a: [o] }); }
   return g.map(({ a }, n) => { const o = a[0], l = LOOK(o), e = enchLine(o);
     const seen = x => list.length > 1 || x.n < all ? `<span class="np">${many && x.n < all ? [...x.spec].map(s => specPic(s)).join('') : ''}${onPulls(x.n, all)}</span>` : '';
-    const line = !e ? '' : l === 'bad' ? `<p class="o m r">${E(e)}</p>` : l === 'low' ? `<p class="o m a">Weaker: ${E(e)}</p>` : `<p class="o ${o.ench ? 'g">BIS' : 'dim">' + E(e)}</p>`;
+    const line = !e ? '' : l === 'bad' ? `<p class="o m r">${E(e)}</p>` : l === 'low' ? weaker(o) : `<p class="o ${o.ench ? 'g">BIS' : 'dim">' + E(e)}</p>`;
     return `<div class="grp">${a.map(x => { const it = itemOf(x.item); return `<p class="${Q(it)}"><b>${E(it[0] || 'Item ' + x.item)}</b>${seen(x)}</p>`; }).join('')}${line}${[...o.note].map(x => `<p class="o dim">${E(x)}</p>`).join('')}</div>`; }).join('') + extra;
 }
 // Missing enchants the same raider had in the other opened raids.
@@ -97,8 +103,6 @@ function elsewhere(p) {
   return l.length ? `<span class="oth" data-tip="${E('<b>No enchant in other raids</b>' + l.map(([r, n]) => `<p class="o">${E(raidName(r))}: ${n}</p>`).join(''))}">+${l.length}<span class="sr"> other raids with missing enchants</span></span>` : '';
 }
 const raidName = r => `${r.zone.replace(/^The /, '')}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
-// What the list shows of a slot: the item worn most, and others only if they have a warning. A swap with nothing wrong stays out.
-const shownIn = all => all.filter(o => o.item === all[0].item || all.some(x => x.item === o.item && x.j.st === 'bad'));
 function drawEnchants() {
   const rows = R.players.filter(p => Object.keys(p.pull).length).map(p => { const a = issues(p); return { p, w: wornBy(p), nb: new Set(a.map(x => x.i)).size }; })
     .sort((a, b) => b.nb - a.nb || a.p.name.localeCompare(b.p.name));
@@ -109,19 +113,19 @@ function drawEnchants() {
     const total = Object.keys(r.p.pull).length, 
       // The hover lists only items with a warning. A slot without one shows just the item worn most, so BIS swaps stay out of it.
       bad = all.filter(o => o.j.st === 'bad'), tip = E(bad.length ? slotTip(bad, i, total, specs(r.p).length > 1) : slotTip(all.slice(0, 1), i, all[0].n, false)), one = (o, l, k) => pic(icon(itemOf(o.item)[3]), l, Q(itemOf(o.item)), k && k < total ? `<span class="ct">${k}/${total}</span>` : '');
-    // Several items to show in this slot: side by side, warnings first, each with its own tooltip.
-    const each = [...hit, ...shownIn(all).filter(o => !hit.some(h => h.item === o.item))].filter((o, k, a) => a.findIndex(x => x.item === o.item) === k);
+    // Only items with a warning are shown, side by side if there are several. A slot with nothing wrong is a dot.
+    const each = hit;
     if (each.length > 1 && !dot) return `<span class="sl many"><span class="im">${each.map(o => { const same = all.filter(x => x.item === o.item), warn = hit.includes(o), n = same.filter(x => !warn || x.j.st === 'bad').reduce((t, x) => t + x.n, 0);
       return pic(icon(itemOf(o.item)[3]), warn ? LOOK(o) : 'fine', Q(itemOf(o.item)), `<span class="ct">${n}<s>/${total}</s></span>`, E(slotTip(warn ? same.filter(x => x.j.st === 'bad') : same, i, total, specs(r.p).length > 1))); }).join('')}</span><span class="lb">${SLOT[i]}</span>${hit.length ? `<span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span>` : ''}</span>`;
-    if (!hit.length) return `<span class="sl" data-tip="${tip}">${dot ? '<span class="dot"></span>' : one(all[0], 'fine')}</span>`;
+    if (!hit.length) return `<span class="sl" data-tip="${tip}"><span class="dot"></span></span>`;
     return `<span class="sl" data-tip="${tip}"><span class="im">${hit.slice(0, 1).map(o => one(o, LOOK(o), all.filter(x => x.item === o.item && x.j.st === 'bad').reduce((s, x) => s + x.n, 0))).join('')}</span><span class="lb">${SLOT[i]}</span><span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span></span>`;
   };
   // A column is as wide as its fullest slot needs.
-  const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set((r.w[i].length ? shownIn(r.w[i]) : []).map(o => o.item)).size)));
+  const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set(r.w[i].filter(o => o.j.st === 'bad').map(o => o.item)).size)));
   const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
   $('#enchants').innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh" aria-hidden="true"><span>Raider</span>${cols.map(i => `<span>${SLOT[i]}</span>`).join('')}</div>` +
     rows.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
-    `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
+    `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span><i class="dot"></i> BIS</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
 }
 const DOLL = { gl: [0, 1, 2, 14, 4, 3, 18, 8], gr: [9, 5, 6, 7, 10, 11, 12, 13], gw: [15, 16, 17] };
 function openGear(p) {

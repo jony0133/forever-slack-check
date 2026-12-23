@@ -117,7 +117,7 @@ section[hidden]{display:none}
 .good{color:#4dff36;font-weight:700;font-size:18px;line-height:1.35}
 .sl{display:flex;gap:7px;align-items:center}
 .sl .fine{--z:26px;opacity:.42;filter:grayscale(.8);margin:4px}
-.sl .dot{width:5px;height:5px;margin:0 15px;border-radius:50%;background:#6d6353}
+.sl .dot{width:5px;height:5px;margin:0 15px;border-radius:50%;background:#6d6353}.key .dot{width:5px;height:5px;margin:0 3px;border-radius:50%;background:#6d6353}
 .sl .lb{display:none}
 
 /* consumables */
@@ -172,7 +172,7 @@ u{text-decoration:none}.tip .np{flex:none;max-width:60%;text-align:right}.tip .g
 .tip .np{white-space:nowrap}.tip .np u:first-of-type{display:none}
 .tip .grp+.grp{margin-top:9px;padding-top:8px;border-top:1px solid #8b806966}
 .tip .m{position:relative;padding-left:21px}.tip .m::before{content:"";position:absolute;left:0;top:2px;width:15px;height:15px;border-radius:50%;font:700 12px/15px "Roboto Condensed",Arial,sans-serif;text-align:center;letter-spacing:0;text-shadow:none;color:#fff}
-.tip .m.a::before{background:var(--up)}.tip .m.r::before{content:"!";background:linear-gradient(#e8786b,#a8362b)}
+.tip .m.r::before{content:"!";background:linear-gradient(#e8786b,#a8362b)}
 #enchants{padding-top:10px}
 #tip .np{max-width:none}
 #tip{position:fixed;z-index:20;inset:0 auto auto 0;margin:0;overflow:visible;width:max-content;max-width:min(360px,calc(100vw - 16px));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s}
@@ -249,7 +249,7 @@ dialog.bye{animation:upo .18s ease-in both!important}.bye::backdrop{animation:fa
   .rh{display:none}
   .pl{display:grid;grid-template-columns:32px minmax(0,1fr) auto;padding:7px 9px;gap:0 10px}
   .pl .cells{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px 0;margin:8px 0 0 -12.5px} /* the first icon starts where the name does */.pl .cells:not(:has(.lb)){display:none}
-  .sl{flex-direction:column;gap:4px;width:57px;font-size:13px;line-height:1.1}.sl:not(:has(.lb)){display:none}.sl .lb{display:block;color:var(--dim);white-space:nowrap}
+  .sl{flex-direction:column;gap:4px;width:57px;font-size:13px;line-height:1.1}.sl:not(:has(.lb)){display:none}.key>span:has(.dot){display:none}.sl .lb{display:block;color:var(--dim);white-space:nowrap}
   .sl .im{display:flex;gap:5px}.sl .ib{--z:32px}
 }
 @media(min-width:900px){.cells{display:contents}.im{display:flex;gap:7px;align-items:center}}

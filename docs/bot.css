@@ -400,3 +400,5 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3.exb #app{display:block;height:auto;padding:0;margin:0;max-width:none}.b3.exb .win{height:auto}.b3.exb .scroll{overflow:hidden;max-height:none!important}.b3.exb .key{display:none}
 /* the raid that is open now cannot be picked again */
 .b3 .sl3 .bar3:disabled{pointer-events:none;cursor:default;opacity:.38;filter:grayscale(1)}
+/* phone, a raid open: with the donation link in the row, the name would run into Home. It is on the start page. */
+@media(max-width:520px){body.b3.don:not(.start) .by3 .who3{display:none}body.b3.don:not(.start) .by3 .dn3::before{display:none}}

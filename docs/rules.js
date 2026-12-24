@@ -84,9 +84,10 @@ window.RULES = {
   shoulder: 'Only resistance enchants are confirmed for shoulders, so an empty slot is not a warning.',
 
   // Consumables. Every row matches by spell id or by exact name. Row: [label, ids, name pattern, options]
+  // swap = the group's heading switches between what was used on bosses and on trash.
   // hits = show average targets hit, sum = show the amount absorbed.
   groups: [
-    { name: 'Engi', color: '#e0935c', rows: [
+    { name: 'Engi', color: '#e0935c', swap: 1, rows: [
       ['Goblin Sapper Charge', [13241], null, { hits: 1 }],
       ['Dense Dynamite', [23063], null, { hits: 1 }],
       ['Thorium Grenade', [19769, 1266929], null, { hits: 1 }],
@@ -99,7 +100,7 @@ window.RULES = {
       ['Prot pots', [17546, 7254, 17549, 17543, 7233, 17548, 7242, 17544, 7239, 17545, 7245], null, { sum: 1 }],
       ['Magic Resistance', [11364], null],
     ] },
-    { name: 'Combat pots', color: '#e58080', rows: [
+    { name: 'Combat pots', color: '#e58080', swap: 1, rows: [
       ['Frenzy Potion', [1251940], /Frenzy Potion$/], ['Spellblasting Potion', [1251932, 1251931], /Spellblasting Potion$/],
       ['Mighty Rage Potion', [17528], /^(Mighty |Great )?Rage( Potion)?$/],
       ['Bane pots', [11406, 1252559], /^Potion of .*(Slaying|Purging)$/, { side: 1 }],
@@ -144,6 +145,7 @@ window.RULES = {
     10692: ['Cerebral Cortex Compound', 'inv_potion_32'], 10693: ['Gizzard Gum', 'inv_misc_food_30'],
   },
   blastedMax: 3,
+  blastedRows: [[10667, 10669], [10668, 10692, 10693]], // every item has its own spot: two above three
   // Elixirs by buff id: [name, icon]. They share one column.
   elixirs: {
     17538: ['Elixir of the Mongoose', 'inv_potion_32'], 11405: ['Elixir of Greater Strength', 'inv_potion_59'],
@@ -265,7 +267,7 @@ window.RULES = {
     "Flask": 'inv_potion_97',
     "Attack power": 'inv_misc_monsterscales_07',
     "Other Juju": 'inv_misc_monsterscales_15',
-    "Blasted Lands": 'inv_misc_dust_02',
+    "Blasted Lands": 'inv_stone_15',
     "Elixirs": 'inv_potion_32',
     "Stam": 'inv_drink_04',
     "Weapon stone or oil": 'inv_stone_sharpeningstone_05',

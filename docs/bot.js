@@ -33,6 +33,9 @@ port.hidden = true; port.style.display = 'none';
 const title = tt.querySelector('div');
 {
   const d = el('dock'), body3 = document.body; d.append(tabs); $('#app').append(d); title.replaceWith(box); tt.append(act);
+  // "Save as HTML" sits at the right end of the row under the header, on both tabs. A phone has no room there, so it stays in the header.
+  const row3 = el('sv3'), save3 = $('#save'), tight = matchMedia('(max-width:760px)'), put3 = () => tight.matches ? act.append(save3) : row3.append(save3);
+  if (save3) { tt.after(row3); put3(); tight.addEventListener('change', put3); }
   const face = document.createElement('button'); face.type = 'button'; face.className = 'face3'; face.setAttribute('aria-hidden', 'true'); face.disabled = true; face.innerHTML = emoji;
   // Both tabs get the height of the taller one, so the tabs under the window stay under the pointer. It only grows until another raid opens.
   const secs = [$('#enchants'), $('#consumables')]; let tall = 0;

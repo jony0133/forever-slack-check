@@ -366,8 +366,9 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 /* Consumables: lower buttons, and rows as tall as on the Enchants tab */
 @media(min-width:761px){.b3 #consumables .bar{padding-block:9px 10px}.b3 #consumables .bar .btn{min-height:27px;padding-block:0;font-size:14px}.b3 #unused i{height:14px;width:28px}.b3 #unused i::after{top:3px;width:8px;height:8px}.b3 #unused[aria-checked=true] i::after{transform:translateX(14px)}
 .b3 .bag{--rh:clamp(44px,(100dvh - 312px)/10,54px)}.b3 .bag td{height:var(--rh)}.b3 .bag tbody button{min-height:var(--rh)}}
-/* Blasted Lands is as wide as its three boxes, or its name */
-.b3 .bag .bl{width:1px}.b3 .bag .cell.three{padding-inline:10px}
+/* Blasted Lands: five small spots, two above three */
+.b3 .bag .bl{width:1px}.b3 .peak{display:flex;flex-direction:column;align-items:center;gap:2px;padding-inline:10px}.b3 .peak>span{display:flex;gap:3px}
+.b3 .cell .peak .ib{--z:max(17px,calc((var(--rh,44px) - 14px)/2))}.b3 .cell .peak .ib,.b3 .cell .peak .ib img{border-radius:4px!important}.b3 .peak .ct{font-size:12px;line-height:12px;right:-2px;bottom:-2px}.b3 .bag .cn .peak .mi{width:16px;height:16px;border-radius:4px}
 
 /* Start page: one window, like the raid's. The name is in the header, the link field below. */
 .b3.start .hero{padding-block:max(52px,7vh)}.b3 .one3{flex:none;width:min(660px,100%);margin:auto;border:1px solid #ffffff1c;border-radius:14px;background:#15191b;box-shadow:0 14px 40px #0007}
@@ -407,3 +408,33 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3 .sl3 .cp3 span{min-width:42px}.b3 .cp3 svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.b3 .sl3 .cp3:hover{background:#ffffff33;border-color:#ffffff70;color:#fff}.b3 .sl3 .cp3.ok{color:#a9d98c}
 @media(min-width:521px){.b3 .sl3 .ppl.up::after{inset:0 -9px 0 0}}
 @media(max-width:520px){.b3 .sl3 .cp3{grid-area:2/3;justify-self:end;height:22px;padding:0 7px;margin-right:-3px}.b3 .sl3 .cp3 span{display:none}.b3 .sl3 .cp3.ok{border-color:#a9d98c}.b3 .sl3 .ppl{grid-area:2/4}}
+/* the elixirs have a word above their brace, not an icon */
+.b3 .bag .cn .ex b{font-size:15px;line-height:24px;color:#a3a9ad;transform:skewX(-7deg)}
+/* a calm hover in the import list: a short step out, a little lighter */
+.b3 .sl3{padding-left:26px}.b3 .sl3 h3,.b3 .sl3 p{margin-left:-10px}.b3 .sl3 .bar3.on{transform:translateX(-8px);background:#ffffff26}.b3 .sl3 .bar3.on::after{opacity:.5}
+.b3 .sl3 .bar3.on .zs3{filter:brightness(.6) saturate(.8)}.b3 .sl3 .zone-3003.on .zs3{filter:brightness(1.22) saturate(.82)}.b3 .sl3 .zone-3002.on .zs3{filter:contrast(.75) brightness(.4) saturate(1.18)}
+@media(max-width:520px){.b3 .sl3{padding-left:18px}.b3 .sl3 h3,.b3 .sl3 p{margin-left:-8px}.b3 .sl3 .bar3.on{transform:translateX(-5px)}}
+/* the row under the header: what the marks mean or the switches on the left, "Save as HTML" on the right */
+.b3 .sv3{display:none}
+@media(min-width:761px){.b3 .sv3{display:block;position:relative;z-index:3;height:0;flex:none}.b3 .sv3 .btn{position:absolute;right:13px;top:9px;min-height:27px;padding-block:0;font-size:14px;white-space:nowrap}
+.b3 #enchants{padding-top:0}.b3 #enchants .key{order:-1;height:46px;padding:0 150px 0 16px}}
+.b3.exb #enchants{padding-top:14px}
+/* two stones or oils: room for the last number beside the edge */
+.b3 .bag td:last-child .cell.duo{padding-inline:4px 6px}
+/* Bosses or trash, in the heading of a group. The whole heading is the button. */
+.b3 .cat th:has(.swp)>span>span{display:grid;justify-items:center;gap:3px}.b3 .cat th:has(.swp) b{line-height:15px}
+.b3 .cat .swp{display:inline-flex;align-items:center;gap:4px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;color:#a3aaaf;font:500 12px/13px var(--ui);text-shadow:none;cursor:pointer;transition:color .18s}
+.b3 .cat .swp::after{content:"";position:absolute;inset:0;border-radius:6px 6px 0 0}.b3 .cat .swp svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+@media(hover:hover){.b3 .cat .swp:hover{color:#f1f3f4}}.b3 .cat .swp:focus-visible{outline:0}.b3 .cat .swp:focus-visible::after{outline:2px solid #fff;outline-offset:-3px}
+/* What one raider used: bosses to the left, trash to the right, under each other on a phone */
+.b3 .uses .fs{columns:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}.b3 .uses .sc{margin:0 0 12px}
+.b3 .uses .fl h3{font-size:15px;color:#b9bfc3}
+@media(max-width:640px){.b3 .uses .fs{grid-template-columns:minmax(0,1fr);gap:10px}}
+/* A boss with several pulls: closed it shows the totals, open each pull */
+.b3 .fl summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px;border-bottom:1px solid var(--edge);list-style:none;cursor:pointer}.b3 .fl summary::-webkit-details-marker{display:none}
+.b3 .fl summary h3{margin:0;padding:0 0 4px;border:0;transition:color .18s}.b3 .fl summary>span{display:inline-flex;align-items:center;gap:5px;padding-bottom:4px;color:#959ca1;font-size:13px;white-space:nowrap;transition:color .18s}
+.b3 .fl summary svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}.b3 .fl[open] summary svg{transform:rotate(180deg)}
+@media(hover:hover){.b3 .fl summary:hover :is(h3,span){color:#f1f3f4}}
+.b3 details.fl:not([open]){margin-bottom:0}.b3 details.fl[open]+.sum{display:none}.b3 details.fl[open] .pu,.b3 .sum{animation:fade .22s ease-out}
+.b3 .pu{margin-bottom:9px}.b3 .pu h4{margin:0 0 1px;font:500 13px/20px var(--ui);color:#959ca1}
+@media(prefers-reduced-motion:reduce){.b3 .fl summary svg{transition:none}.b3 details.fl[open] .pu,.b3 .sum{animation:none}}

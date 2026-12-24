@@ -104,7 +104,7 @@ function elsewhere(p) {
 }
 const raidName = r => `${r.zone.replace(/^The /, '')}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 // Which raiders the list shows: everyone, or only those with a warning
-let onlyWarn = false;
+let onlyWarn = true;
 function drawEnchants(to = $('#enchants')) {
   const rows = R.players.filter(p => Object.keys(p.pull).length).map(p => { const a = issues(p); return { p, w: wornBy(p), nb: new Set(a.map(x => x.i)).size }; })
     .sort((a, b) => b.nb - a.nb || a.p.name.localeCompare(b.p.name));
@@ -417,9 +417,9 @@ async function saveFile(b) {
 function openAdd() {
   open($('#pop'), win('<div><h2>Import</h2></div>', '', `<div class="db quest">
   <h3>Once</h3><p>Drag this button to your bookmarks bar. Ctrl+Shift+B shows the bar.</p>
-  <p class="bm"><a class="btn" id="bm" draggable="true" href="${E(bookmark)}">Scan with Slack Check</a></p>
+  <p class="bm"><a class="btn" id="bm" draggable="true" href="${E(bookmark)}">Scan with Slack Checker</a></p>
   <h3>For every log</h3>
-  <ol><li>Open the log on WarcraftLogs and click the bookmark.</li><li>After two or three minutes, click “Copy and open Slack Check”.</li><li>Click this page and press Ctrl+V. The raid opens.</li></ol>
+  <ol><li>Open the log on WarcraftLogs and click the bookmark.</li><li>After two or three minutes, click “Copy and open Slack Checker”.</li><li>Click this page and press Ctrl+V. The raid opens.</li></ol>
   <p id="msg" role="status"></p>
   <details><summary>Dragging doesn’t work?</summary><p>Copy the bookmark address, add a bookmark for any page, then edit it and paste this as its address.</p><button class="btn" id="copy">Copy bookmark address</button></details>
   <p class="fine">Works on a computer. The raid is kept in this browser only. “Save as HTML” makes a copy to send.</p></div>`));
@@ -442,10 +442,10 @@ document.addEventListener('click', async e => {
 const LOCAL = !!window.LOCAL && !SAVED, FIELD = LOCAL || !!WEB, quest = (t, h) => open($('#pop'), win(`<div><h2>${t}</h2></div>`, '', `<div class="db quest">${h}</div>`));
 // What bot.js uses from here
 const listing = r => { const b = r.fights.filter(isBoss); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name) }; };
-const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED, music: false,
+const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED, music: !SAVED, // a saved file has no sound file with it
   tri: TRI, quest,
   // Draws the example raid into `to`, with the same code as a real one
-  example: to => { const was = [R, RAIDS, onlyWarn]; try { R = EXAMPLE; RAIDS = [R]; onlyWarn = false; drawEnchants(to); } finally { [R, RAIDS, onlyWarn] = was; } },
+  example: to => { const was = [R, RAIDS, onlyWarn]; try { R = EXAMPLE; RAIDS = [R]; onlyWarn = true; drawEnchants(to); } finally { [R, RAIDS, onlyWarn] = was; } },
   countWarn: r => r.players.filter(p => Object.keys(p.pull).length).reduce((n, p) => n + new Set(issues(p).map(x => x.i)).size, 0),
   // The raiders of a log with their spec, in the colour of their class. A name opens the raider's own page on WarcraftLogs.
   roster: async code => {
@@ -457,7 +457,7 @@ const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED,
   remove: async codes => { for (const c of codes) { if (WEB) await WEB.remove(c); else if (LOCAL) await ask('api/remove?code=' + c, { method: 'POST' }); else { const m = mine(); delete m[c]; localStorage.setItem(LS, JSON.stringify(m)); localStorage.setItem(GONE, JSON.stringify([...gone(), c])); } list = list.filter(x => x.code !== c); } picker(); },
   imports: async () => { if (WEB) return WEB.ask('raids/index.json'); const l = await fetch('raids/index.json').then(r => r.json()).catch(() => []); return LOCAL ? l : [...l.filter(x => !gone().includes(x.code)), ...Object.values(mine()).filter(r => valid(r) && !l.some(x => x.code === r.code)).map(listing)].sort((a, b) => b.date - a.date); },
   open: async code => { if (FIELD) return readOne(code); await load(code); picker(); } };
-const ask = async (u, o) => { if (WEB) return WEB.ask(u); const r = await fetch(u, o).catch(() => null); if (!r) throw Error('The Slack Check program is not running. Start it again, then reload this page.'); const j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
+const ask = async (u, o) => { if (WEB) return WEB.ask(u); const r = await fetch(u, o).catch(() => null); if (!r) throw Error('The Slack Checker program is not running. Start it again, then reload this page.'); const j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
 const TOP = [['Onyxia’s Lair', /onyxia/i, 'zone-1001'], ['Barrow Deeps', /barrow/i, 'zone-3003'], ['Hyjal', /hyjal/i, 'zone-3002']], tilePic = n => `<img class="zi" src="${UI_ICONS[n] || ''}" alt="">`;
 let next = '', stop = null;
 function openKey(msg = '') {
@@ -467,9 +467,9 @@ function openKey(msg = '') {
     $('#signin').onclick = e => { const b = e.currentTarget; b.disabled = true; WEB.signIn(next).catch(x => { b.disabled = false; quest('That did not work', `<p>${E(x.message)}</p>`); }); }; return $('#signin').focus();
   }
   if (WEB) {
-    quest('Set up signing in', `<p>Once, by the owner of this page. It has to be a new client: the one with a secret does not work here.</p><ol><li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Slack Check. Visitors see that name.</li><li>Use this redirect URL: <code>${E(WEB.home)}</code></li><li>Turn “Public Client” on, then click Create.</li><li>Paste the client ID here. There is no secret to paste.</li></ol><form id="webf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p>`); return $('#k').focus();
+    quest('Set up signing in', `<p>Once, by the owner of this page. It has to be a new client: the one with a secret does not work here.</p><ol><li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Slack Checker. Visitors see that name.</li><li>Use this redirect URL: <code>${E(WEB.home)}</code></li><li>Turn “Public Client” on, then click Create.</li><li>Paste the client ID here. There is no secret to paste.</li></ol><form id="webf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p>`); return $('#k').focus();
   }
-  quest('Connect to WarcraftLogs', `<ol><li>Open <a href="https://forever.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Slack Check, use http://localhost as the redirect URL, and leave “Public Client” off.</li><li>Paste the client ID and secret here.</li></ol><form id="keyf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><label>Client secret<input class="in" id="k2" type="password" autocomplete="off"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p><p class="fine">They are saved on this computer only, and never in the page or in a file you save and send.</p>`); $('#k').focus();
+  quest('Connect to WarcraftLogs', `<ol><li>Open <a href="https://forever.warcraftlogs.com/api/clients/" target="_blank" rel="noopener">your V2 clients</a> and click “Create Client”.</li><li>Name it Slack Checker, use http://localhost as the redirect URL, and leave “Public Client” off.</li><li>Paste the client ID and secret here.</li></ol><form id="keyf"><label>Client ID<input class="in" id="k" type="text" autocomplete="off" spellcheck="false"></label><label>Client secret<input class="in" id="k2" type="password" autocomplete="off"></label><button class="btn">Save</button></form><p id="msg" role="status">${E(msg)}</p><p class="fine">They are saved on this computer only, and never in the page or in a file you save and send.</p>`); $('#k').focus();
 }
 async function find(text) {
   text = text.trim(); if (!text) return $('#q').focus();
@@ -484,7 +484,7 @@ async function find(text) {
   try { const r = await ask('api/logs?' + new URLSearchParams({ text })); guildWin(r.name, r.logs, text); }
   catch (e) { e.message === 'nobody' ? quest('Guild not found', '<p>WarcraftLogs has no guild for that link. Check the link, or paste one of its logs.</p>') : trouble(e, text); }
 }
-function trouble(e, again) { if (e.message === 'key' || /accept the client/.test(e.message)) { next = again; openKey(e.message === 'key' ? '' : e.message); } else quest('That did not work', `<p>${E(e.message)}</p>`); }
+function trouble(e, again) { if (e.message === 'key' || /accept the client/.test(e.message)) { next = again; openKey(e.message === 'key' ? e.why : e.message); } else quest('That did not work', `<p>${E(e.message)}</p>`); }
 // Guilds by name while typing, on your own computer only. A link waits for the button or Enter.
 const MIN = 3; let asking = 0, timer = 0, at = -1;
 const letters = t => t.replace(/[^\p{L}\p{N}]/gu, '').length, isLink = t => /^https?:|warcraftlogs\.com|\//i.test(t);
@@ -570,7 +570,7 @@ async function readAll(name, raids, link) {
 // Reads a log and keeps it. `on` hears how far it is.
 async function fetchLog(code, signal, on, room) {
   if (WEB) return WEB.read(code, signal, on, room);
-  const r = await fetch('api/read?code=' + code, { method: 'POST', signal }).catch(e => { throw signal.aborted ? e : Error('The Slack Check program is not running. Start it again, then reload this page.'); });
+  const r = await fetch('api/read?code=' + code, { method: 'POST', signal }).catch(e => { throw signal.aborted ? e : Error('The Slack Checker program is not running. Start it again, then reload this page.'); });
   if (!r.ok) throw Error((await r.json()).error);
   const rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', ok = false;
   for (let x; !(x = await rd.read()).done;) { const l = (buf += x.value).split('\n'); buf = l.pop(); for (const j of l.map(t => JSON.parse(t))) { if (j.error) throw Error(j.error); if (j.ready) ok = true; on(j); } }
@@ -599,7 +599,7 @@ document.addEventListener('submit', async e => {
 // Pasting copied raid data anywhere on the page opens that raid.
 function addRaid(text) {
   let r; try { r = JSON.parse(text); } catch {}
-  if (!valid(r)) { if (!$('#msg')) openAdd(); $('#msg').textContent = 'That is not raid data. Click “Copy and open Slack Check” on the log first.'; return; }
+  if (!valid(r)) { if (!$('#msg')) openAdd(); $('#msg').textContent = 'That is not raid data. Click “Copy and open Slack Checker” on the log first.'; return; }
   const keep = x => { localStorage.setItem(GONE, JSON.stringify(gone().filter(c => c !== r.code))); const m = mine(); m[r.code] = x; localStorage.setItem(LS, JSON.stringify(m)); };
   try { keep(r); } catch { try { keep({ ...r, icons: undefined }); } catch {} } // full storage: keep it without pictures
   addIcons(r); show(r); picker(); $('#raid').value = r.code; for (const d of document.querySelectorAll('dialog')) shut(d); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
@@ -655,7 +655,7 @@ else if (LOCAL) { $('#find').hidden = false; $('#add').hidden = true; ask('api/s
 if (SAVED) { $('#add').remove(); const l = [].concat(SAVED); if (l.length && l.every(valid)) { l.forEach(addIcons); show(l); } else $('#sub').textContent = 'This file is damaged.'; }
 else if (WEB) WEB.back.then(async b => {
   list = await ask('raids/index.json'); const go = b.next || (WEB.log() && 'reports/' + WEB.log()); picker(); const kept = b.next || b.left; if (kept) $('#q').value = /^reports\//.test(kept) ? 'https://forever.warcraftlogs.com/' + kept : kept; goBtn(); if (b.error) { next = b.next || ''; openKey(b.error); } else if (go) { if (document.readyState !== 'complete') await new Promise(ok => addEventListener('load', ok, { once: true })); dispatchEvent(new Event('opening')); return find(go); }
-  list.length ? await load(list[0].code) : blank(); picker(); if (!WEB.client()) openKey();
+  list.length ? await load(list[0].code) : blank(); picker(); if (!WEB.client() && !WEB.server) openKey();
 });
 else fetch('raids/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(l => { list = l.filter(x => !gone().includes(x.code)); const all = picker(); if (all.length) load(all[0].code); else blank(); });
 }

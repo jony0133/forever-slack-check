@@ -1,0 +1,14 @@
+{
+  "name": "slack-checker",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  // The pages that may use this server, separated by spaces
+  "vars": { "SITES": "https://jony0133.github.io" },
+  // Made by Cloudflare the first time this is put online
+  "kv_namespaces": [{ "binding": "KEPT" }],
+  // Questions per visitor per minute. One log takes about 8
+  "ratelimits": [{ "name": "VISITOR", "namespace_id": "1001", "simple": { "limit": 90, "period": 60 } }]
+}

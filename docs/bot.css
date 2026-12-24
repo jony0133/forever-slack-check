@@ -402,3 +402,8 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3 .sl3 .bar3:disabled{pointer-events:none;cursor:default;opacity:.38;filter:grayscale(1)}
 /* phone, a raid open: with the donation link in the row, the name would run into Home. It is on the start page. */
 @media(max-width:520px){body.b3.don:not(.start) .by3 .who3{display:none}body.b3.don:not(.start) .by3 .dn3::before{display:none}}
+/* copy the link of an import; the list of raiders opens to the right of its count */
+.b3 .sl3 .cp3{flex:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 7px;border:1px solid #ffffff1a;border-radius:7px;background:#ffffff0d;color:#c9ced1;font:500 14px/1 var(--ui);transition:background-color .18s,border-color .18s,color .18s}
+.b3 .sl3 .cp3 span{min-width:42px}.b3 .cp3 svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.b3 .sl3 .cp3:hover{background:#ffffff33;border-color:#ffffff70;color:#fff}.b3 .sl3 .cp3.ok{color:#a9d98c}
+@media(min-width:521px){.b3 .sl3 .ppl.up::after{inset:0 -9px 0 0}}
+@media(max-width:520px){.b3 .sl3 .cp3{grid-area:2/3;justify-self:end;height:22px;padding:0 7px;margin-right:-3px}.b3 .sl3 .cp3 span{display:none}.b3 .sl3 .cp3.ok{border-color:#a9d98c}.b3 .sl3 .ppl{grid-area:2/4}}

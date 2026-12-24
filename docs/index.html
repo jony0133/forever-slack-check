@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slack Check</title>
+<title>Slack Checker</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cstyle%3Epath%7Bfill%3Anone%3Bstroke%3A%2323282b%3Bstroke-width%3A1.35%7D%40media(prefers-color-scheme%3Adark)%7Bpath%7Bstroke%3A%23e6e9eb%7D%7D%3C%2Fstyle%3E%3Cpath%20d%3D%22M2.9%203.2C-.1%205.8-.1%2010.2%202.9%2012.8M13.1%203.2C16.1%205.8%2016.1%2010.2%2013.1%2012.8%22%2F%3E%3Cpath%20d%3D%22M3.7%207.5%205.5%204.9%207.3%207.5M8.7%207.5%2010.5%204.9%2012.3%207.5%22%2F%3E%3C%2Fsvg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://assets.rpglogs.com; connect-src 'self' https://www.warcraftlogs.com https://assets.rpglogs.com https://nether.wowhead.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://assets.rpglogs.com; connect-src 'self' https://www.warcraftlogs.com https://assets.rpglogs.com https://nether.wowhead.com https://slack-checker.jony0133.workers.dev; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="WoW Forever raid checker: see who is missing enchants, flasks, elixirs and potions in a World of Warcraft raid. Paste a WarcraftLogs report or guild link.">
 <meta name="keywords" content="WoW Forever, World of Warcraft Forever, WoW Forever logs, WoW Forever raid, WoW Forever enchants, WoW Forever consumables, enchant checker, consumable checker, WarcraftLogs">
-<link rel="canonical" href="https://jony0133.github.io/forever-slackers/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Slack Check"><meta property="og:title" content="Slack Check"><meta property="og:description" content="WoW Forever raid checker: see who is missing enchants, flasks, elixirs and potions in a World of Warcraft raid. Paste a WarcraftLogs report or guild link."><meta property="og:url" content="https://jony0133.github.io/forever-slackers/">
+<link rel="canonical" href="https://jony0133.github.io/forever-slack-check/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Slack Checker"><meta property="og:title" content="Slack Checker"><meta property="og:description" content="WoW Forever raid checker: see who is missing enchants, flasks, elixirs and potions in a World of Warcraft raid. Paste a WarcraftLogs report or guild link."><meta property="og:url" content="https://jony0133.github.io/forever-slack-check/">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Slack Check","alternateName":["Slack Check WoW Forever","WoW Forever raid checker"],"url":"https://jony0133.github.io/forever-slackers/","description":"WoW Forever raid checker: see who is missing enchants, flasks, elixirs and potions in a World of Warcraft raid. Paste a WarcraftLogs report or guild link.","applicationCategory":"GameApplication","operatingSystem":"Any","isAccessibleForFree":true,"about":{"@type":"VideoGame","name":"World of Warcraft","alternateName":"WoW Forever"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Slack Checker","alternateName":["Slack Checker WoW Forever","WoW Forever raid checker"],"url":"https://jony0133.github.io/forever-slack-check/","description":"WoW Forever raid checker: see who is missing enchants, flasks, elixirs and potions in a World of Warcraft raid. Paste a WarcraftLogs report or guild link.","applicationCategory":"GameApplication","operatingSystem":"Any","isAccessibleForFree":true,"about":{"@type":"VideoGame","name":"World of Warcraft","alternateName":"WoW Forever"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Philosopher:wght@700&family=Laila:wght@500&family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
 <style id="css">
@@ -261,7 +261,7 @@ section{scroll-margin-top:100vh}
 <div id="app">
 <main class="win">
   <span class="port" id="port"></span>
-  <header class="tt"><div><h1>Slack Check</h1><p class="sub" id="sub">Loading the raid…</p></div>
+  <header class="tt"><div><h1>Slack Checker</h1><p class="sub" id="sub">Loading the raid…</p></div>
     <div class="act"><form id="find" hidden><input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Paste a log or guild link" aria-label="Log or guild link" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"><button class="btn" id="go" hidden>Import</button><div id="hits" popover="manual"></div></form><select id="raid" aria-label="Raid" hidden></select><a class="btn" id="log" target="_blank" rel="noopener" hidden>Open the log</a><button class="btn" id="save" hidden>Save as HTML</button><button class="btn" id="add">Import</button></div></header>
   <section id="enchants" role="tabpanel" aria-labelledby="t-enchants"></section>
   <section id="consumables" role="tabpanel" aria-labelledby="t-consumables" hidden></section>

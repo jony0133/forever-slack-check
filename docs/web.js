@@ -1,4 +1,5 @@
-// The web version: it reads logs inside the browser, signed in to WarcraftLogs as the visitor. There is no server and no secret.
+// The web version: it reads logs inside the browser, either through the site's own small server (server/worker.js), which needs no signing in, or signed in to WarcraftLogs as the visitor.
+// Signing in is there for private logs, and for when the server has nothing left to give. The key of the server is never in the page.
 // This is the PKCE sign-in from https://www.warcraftlogs.com/api/docs. The visitor types their password on WarcraftLogs only.
 (() => {
 const SITE = 'https://www.warcraftlogs.com', HOME = location.origin + location.pathname.replace(/index\.html$/, ''); // the redirect URL of the client must be exactly this
@@ -6,12 +7,14 @@ const K = 'slack-bot-client', T = 'slack-bot-token', P = 'slack-bot-signin', L =
 const get = (k, s = localStorage) => { try { return JSON.parse(s.getItem(k)); } catch { return null; } }, put = (k, v, s = localStorage) => { try { v == null ? s.removeItem(k) : s.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const isCode = c => /^[A-Za-z0-9]{16}$/.test(c || ''), sleep = ms => new Promise(r => setTimeout(r, ms)), out = Error('key');
 // A client ID is public by design. A finished site has its own in WEB_CLIENT; until then it is typed in once and kept in this browser.
+const SERVER = window.WEB_SERVER || '', can = () => !!token() || !!SERVER; // can read logs right now
+const signNow = why => Object.assign(Error('key'), { why }); // why signing in is needed after all
 const client = () => window.WEB_CLIENT || get(K) || '';
 // WarcraftLogs gives out a key for a year. This page forgets it after 30 days, so an old browser does not keep it.
 const MONTH = 30 * 864e5; { const t = get(T); if (t && !(t.until < Date.now() + MONTH)) put(T, { ...t, until: Date.now() + MONTH }); }
 const token = () => { const t = get(T); return t && t.id === client() && t.until > Date.now() ? t.value : ''; };
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=+$/, '').replaceAll('+', '-').replaceAll('/', '_'), random = () => b64(crypto.getRandomValues(new Uint8Array(48)));
-const checked = import('./check.js'), code = import('./read.js');
+const checked = import('./check.js'), code = import('./read.js'), asks = import('./queries.js');
 
 // Leaves for WarcraftLogs. `next` is the link to open after coming back.
 async function signIn(next = '') {
@@ -33,12 +36,26 @@ const back = (async () => {
   return { next: was.next };
 })();
 
+async function viaServer(text, variables, wait, signal) {
+  const { answer, fail } = await code;
+  for (let k = 0; k < 5; k++) {
+    if (signal?.aborted) throw fail('Stopped.');
+    const r = await fetch(SERVER + '/ask', { method: 'POST', body: JSON.stringify({ query: text, variables }), signal: AbortSignal.any([AbortSignal.timeout(90000), ...(signal ? [signal] : [])]) }).catch(() => null);
+    if (r?.ok) return answer(await r.json());
+    const why = (await r?.json().catch(() => null))?.error;
+    if (why === 'limit') throw signNow('Too many logs were read this hour. Sign in to go on with your own limit, or try again later.');
+    if (r && r.status < 500 && why !== 'slow') break;
+    wait(); await sleep(why === 'slow' ? 20000 : 2000);
+  }
+  throw signNow('Reading without signing in does not work right now. Sign in, or try again later.');
+}
 async function query(text, variables = {}, wait = () => {}, signal) {
+  if (!token() && SERVER) return viaServer(text, variables, wait, signal);
   const { answer, fail } = await code;
   for (let k = 0; k < 6; k++) {
     if (signal?.aborted) throw fail('Stopped.'); if (!token()) throw out;
     const r = await fetch(SITE + '/api/v2/user', { method: 'POST', headers: { authorization: 'Bearer ' + token(), 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ query: text, variables }), signal: AbortSignal.any([AbortSignal.timeout(90000), ...(signal ? [signal] : [])]) }).catch(() => null);
-    if (r?.status === 401) { put(T, null); throw out; }
+    if (r?.status === 401) { put(T, null); if (SERVER) return viaServer(text, variables, wait, signal); throw out; }
     if (r?.ok) return answer(await r.json());
     if (r && r.status < 500 && r.status !== 429) throw fail('WarcraftLogs answered with error ' + r.status + '.');
     wait(); await sleep(r?.status === 429 ? 20000 : 3000);
@@ -54,10 +71,10 @@ async function keep(raid, room) {
   if (room && !put(L, kept)) { delete kept[r.code]; put(L, kept); throw Error('full'); }
   while (!put(L, kept)) { const o = Object.keys(kept).filter(c => c !== r.code).sort((a, b) => kept[a].at - kept[b].at)[0]; if (!o) break; delete kept[o]; }
 }
-const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', old: !r.players[0].quiet && !!token(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
+const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', old: !r.players[0].quiet && can(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
 
 window.WEB = {
-  back, signIn, home: HOME, client, fixed: !!window.WEB_CLIENT, signedIn: () => !!token(),
+  back, signIn, home: HOME, client, fixed: !!window.WEB_CLIENT, server: !!SERVER, signedIn: () => !!token(),
   setClient: id => put(K, id), signOut: () => put(T, null),
   // The questions the page would otherwise ask the program on your own computer
   async ask(u) {
@@ -67,19 +84,19 @@ window.WEB = {
     if (f && !kept[f[1]]) throw Error('This raid is no longer kept in this browser. Paste its link again.');
     if (f?.[2]) { const { iconNames, pictures } = await code, n = iconNames(kept[f[1]].r); Object.assign(pics, await pictures(n.filter(x => !pics[x]))); return Object.fromEntries(n.filter(x => pics[x]).map(x => [x, pics[x]])); }
     if (f) return kept[f[1]].r;
-    if (u.startsWith('api/logs?')) { if (!token()) throw out; return (await code).listLogs(query, new URLSearchParams(u.slice(9)).get('text').slice(0, 300)); }
+    if (u.startsWith('api/logs?')) { if (!can()) throw out; return (await code).listLogs(query, new URLSearchParams(u.slice(9)).get('text').slice(0, 300)); }
     throw Error('Not found');
   },
   async read(c, signal, say, room) {
-    if (!isCode(c)) throw Error('That is not a log.'); if (!token()) throw out;
-    const q = (t, v, w) => query(t, v, w, signal), m = await code;
-    const [raid, by] = await Promise.all([m.readLog(q, c, say, () => signal.aborted), q('query($code: String) { reportData { report(code: $code) { owner { name } } } }', { code: c }).then(x => x.reportData.report?.owner?.name || '').catch(() => '')]);
+    if (!isCode(c)) throw Error('That is not a log.'); if (!can()) throw out;
+    const q = (t, v, w) => query(t, v, w, signal), m = await code, { Q } = await asks;
+    const [raid, by] = await Promise.all([m.readLog(q, c, say, () => signal.aborted), q(Q.owner, { code: c }).then(x => x.reportData.report?.owner?.name || '').catch(() => '')]).catch(e => { throw !room && !token() && /private/.test(e.message) ? signNow('This log is private, or it does not exist. If you can open it on WarcraftLogs, sign in to read it here.') : e; });
     if (!signal.aborted) await keep({ ...raid, by }, room);
   },
   // Raids read before their raiders' pages were kept get them when the roster is opened.
   ids: async c => {
-    await ready; const x = kept[c]; if (!x || x.r.ids || !token()) return x?.r.ids || {};
-    const l = (await query('query($code: String) { reportData { report(code: $code) { rankedCharacters { id name } } } }', { code: c })).reportData.report?.rankedCharacters || [];
+    await ready; const x = kept[c]; if (!x || x.r.ids || !can()) return x?.r.ids || {};
+    const l = (await query((await asks).Q.ranked, { code: c })).reportData.report?.rankedCharacters || [];
     x.r = (await checked).clean({ ...x.r, ids: Object.fromEntries(l.filter(a => a?.name).map(a => [a.name.toLowerCase(), a.id])) }); put(L, kept); return x.r.ids;
   },
   remove: async c => { await ready; delete kept[c]; if (!put(L, kept)) throw Error('The browser did not delete it.'); },

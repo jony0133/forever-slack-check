@@ -269,7 +269,7 @@ window.RULES = {
     "Elixirs": 'inv_potion_32',
     "Stam": 'inv_drink_04',
     "Weapon stone or oil": 'inv_stone_sharpeningstone_05',
-    "Engi": 'inv_misc_bomb_05',
+    "Engi": 'trade_engineering',
     "Protection pots": 'inv_shield_05',
     "Combat pots": 'inv_potion_69',
     "Resource pots": 'inv_potion_76',

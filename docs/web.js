@@ -65,7 +65,7 @@ async function query(text, variables = {}, wait = () => {}, signal) {
 
 // Raids read before stay in this browser, without their pictures. The oldest make room when it is full.
 const kept = {}, pics = {};
-const ready = checked.then(({ clean }) => { for (const [c, x] of Object.entries(get(L) || {})) try { if (clean(x.r).code === c) kept[c] = { at: +x.at || 0, r: clean(x.r) }; } catch {} });
+const ready = checked.then(({ clean }) => { for (const [c, x] of Object.entries(get(L) || {})) try { const r = clean(x.r); if (r.code === c) kept[c] = { at: +x.at || 0, r }; } catch {} });
 async function keep(raid, room) {
   await ready; const r = (await checked).clean(raid); Object.assign(pics, raid.icons); kept[r.code] = { at: Date.now(), r };
   if (room && !put(L, kept)) { delete kept[r.code]; put(L, kept); throw Error('full'); }

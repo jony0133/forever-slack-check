@@ -31,7 +31,12 @@ const specOf = (p, f) => RULES.player[p.name] || (p.spec[f] ? p.cls + '-' + (p.s
 const specName = s => s.split('-')[1]?.replace(/([a-z])([A-Z])/g, '$1 $2') || '';
 // ok = fine, bad = missing or not the best, opt = may stay empty, none = cannot be enchanted. also = every spec the raider played.
 const fineFor = (spec, key, ench) => { const r = RULES.spec[spec]?.[key]; return !!r && (r[0].includes(ench) || r[1].includes(ench)); };
+// Asked thousands of times per raid, so the answers are kept until another raid opens.
+let MEMO = { row: new Map(), up: new WeakMap(), judge: new Map() };
 function judge(slotIndex, item, ench, spec, also = []) {
+  const k = slotIndex + '|' + item + '|' + ench + '|' + spec + '|' + also, m = MEMO.judge; if (!m.has(k)) m.set(k, findJudge(slotIndex, item, ench, spec, also)); return m.get(k);
+}
+function findJudge(slotIndex, item, ench, spec, also) {
   const key = keyOf(slotIndex, item), rule = RULES.spec[spec];
   if (!key) return { st: 'none' };
   if (key === 'shoulder') return { st: ench ? 'ok' : 'opt', key, note: ench ? '' : RULES.shoulder };
@@ -159,7 +164,8 @@ function fightName(id) {
   return f[2] + (same.length > 1 ? `, pull ${same.indexOf(f) + 1}` : '') + (f[3] ? '' : ' (wipe)');
 }
 const useName = id => RULES.prots[id]?.[0] || RULES.useNames[id] || R.ab[id]?.[0] || 'Spell ' + id, buffName = id => RULES.flasks[id]?.[0] || RULES.elixirs[id]?.[0] || RULES.buffNames[id] || R.ab[id]?.[0] || 'Buff ' + id;
-const buffRow = id => RULES.hidden.includes(+id) ? undefined : RULES.buffs.find(b => b[1].includes(+id) || b[2]?.test(R.ab[id]?.[0] || ''));
+const buffRow = id => { const m = MEMO.row; id = +id; if (!m.has(id)) m.set(id, findBuffRow(id)); return m.get(id); };
+const findBuffRow = id => RULES.hidden.includes(+id) ? undefined : RULES.buffs.find(b => b[1].includes(+id) || b[2]?.test(R.ab[id]?.[0] || ''));
 function rowOf(id) {
   id = +id; const n = R.ab[id]?.[0] || '';
   for (const g of RULES.groups) for (const r of g.rows) if (r[1].includes(id)) return r;
@@ -169,6 +175,9 @@ function rowOf(id) {
 }
 // A flask the pull list leaves out still counts when it later ran out: p.flask holds [id, from, to].
 const upBuffs = (p, f) => {
+  let m = MEMO.up.get(p); if (!m) MEMO.up.set(p, m = {}); return m[f] ??= findUpBuffs(p, f);
+};
+const findUpBuffs = (p, f) => {
   const s = new Set([...(p.pull[f][3] || []), ...(p.pull[f][4] || [])]), t = R.fights.find(x => x[0] == f)?.[4];
   if (p.flask && ![...s].some(id => RULES.flasks[id])) { const k = p.flask.find(k => t >= k[1] && t <= k[2]); if (k) s.add(k[0]); }
   return s;
@@ -262,13 +271,13 @@ function drawConsumables() {
   // Several different items can be up at once here, so the tooltip lists each one.
   const many = (b, p, n, of) => {
     const c = {}; for (const f of pulls(p)) for (const id of upBuffs(p, f)) if (buffRow(id) === b) c[id] = (c[id] || 0) + 1;
-    const l = Object.entries(c).sort((x, y) => y[1] - x[1]); if (!l.length) return cov(b[0], p, n, of);
+    const l = Object.entries(c).sort((x, y) => y[1] - x[1]); if (!l.length && (b[0] !== 'Elixirs' || !of)) return cov(b[0], p, n, of);
     if (b[0] === 'Elixirs') {
       // Every elixir is shown, each in its fixed spot. One the log never lists at a pull is only seen when it starts or ends in a fight, so it gets no number.
-      const at = elixirSpots(), row = []; for (const id of Object.keys(c)) row[at.get(id)] = id;
-      const spots = Array.from(row, id => id || null), top = spots.filter(Boolean);
+      const at = elixirSpots(), row = Array(Math.max(...at.values()) + 1).fill(null); for (const id of Object.keys(c)) row[at.get(id)] = id;
+      const spots = row, top = spots.filter(Boolean); // an empty spot is a dot
       const img = id => RULES.elixirs[id] ? uiPic(RULES.elixirs[id]) : art(b[0]);
-      return `<span class="cell duo row" data-tip="${tipOf(b[0], p, top.map(id => `${E(buffName(id))}: ${noCount(id) && c[id] < of ? 'used, but the log can’t show on how many pulls' : `${c[id]} of ${of} boss pulls`}`))}">${spots.map(id => id ? pic(img(id), '', '', noCount(id) && c[id] < of ? '' : upOn(c[id], of)) : '<span class="ib gap"></span>').join('')}</span>`;
+      return `<span class="cell duo row"${top.length ? '' : ' data-none'}${top.length ? ` data-tip="${tipOf(b[0], p, top.map(id => `${E(buffName(id))}: ${noCount(id) && c[id] < of ? 'used, but the log can’t show on how many pulls' : `${c[id]} of ${of} boss pulls`}`))}"` : ''}>${top.length ? '' : '<span class="sr">not seen</span>'}${spots.map(id => id ? pic(img(id), '', '', noCount(id) && c[id] < of ? '' : upOn(c[id], of)) : '<span class="ib gap"></span>').join('')}</span>`;
     }
     const ct = upOn(n, of), ap = b[0] === 'Attack power' && RULES.ap.find(a => c[a[0]] || (a[0] === 17038 && l.some(([id]) => /Firewater$/.test(buffName(id)))));
     return `<span class="cell" data-tip="${tipOf(b[0], p, l.map(([id, k]) => `${E(buffName(id))}: ${k} of ${of} boss pulls`))}">${pic(ap ? uiPic([ap[1], ap[2]]) : art(b[0]), '', '', ct)}</span>`;
@@ -293,12 +302,12 @@ function drawConsumables() {
     return `<span class="cell${l.length > 1 ? ' duo' : ''}" data-tip="${tipOf(l.length > 1 ? 'Weapon stones and oils' : RULES.stones[l[0][0]][0], p, l.flatMap(([id, n]) => [1, 2].filter(k => n[k]).map(k => `${l.length > 1 ? E(RULES.stones[id][0]) + ', ' : ''}${k === 1 ? 'Main hand' : 'Off hand'}: ${n[k]} of ${have(k)} boss pulls`)))}">${l.length > 1 ? l.map(([id, n]) => pic(uiPic(RULES.stones[id]), '', '', `<span class="ct${n[0] === of.length ? ' full' : ''}">${n[0]}</span>`)).join('') : pic(uiPic(RULES.stones[l[0][0]]), '', '', upOn(on.length, of.length))}</span>`;
   };
   cats.push({ name: 'Active on boss pulls', up: 1, cols: [...buffs, ...(unused ? [] : [[STONE, STONE, stone]])] });
-  // Every item has its own spot, two above three, the same for every raider and in the header. A number says it was used more than once.
-  const peak = one => `<span class="peak">${RULES.blastedRows.map(r => `<span>${r.map(one).join('')}</span>`).join('')}</span>`;
+  // Every item has its own spot in the row, the same for every raider and in the header. A number says it was used more than once.
+  const five = one => `<span class="five">${RULES.blastedRow.map(one).join('')}</span>`;
   const used3 = new Map(P.map(p => [p, blastedOf(p)])), blasted = p => {
     const l = used3.get(p), kinds = new Map(); for (const x of l) kinds.set(x.id, (kinds.get(x.id) || 0) + 1);
     const lone = RAIDS.length < 2 && l.length <= RULES.blastedMax;
-    const icons = peak(id => kinds.has(id) ? pic(uiPic(RULES.blasted[id]), '', '', kinds.get(id) > 1 ? `<span class="ct">${kinds.get(id)}</span>` : '') : pic('', 'void'));
+    const icons = five(id => kinds.has(id) ? pic(uiPic(RULES.blasted[id]), '', '', kinds.get(id) > 1 ? `<span class="ct">${kinds.get(id)}</span>` : '') : pic('', 'void'));
     const tip = l.map(x => `${E(RULES.blasted[x.id][0])}<br><span class="on">${x.how === 'before' ? 'Used before' : 'Used on'} ${E(fightName(x.f))}${x.on.size ? `, up on ${x.on.size} boss pull${x.on.size > 1 ? 's' : ''}` : ''}</span>${[...x.on].some(f => byStat(p, f, x.id)) ? `<br><span class="on">Seen by their ${x.id === 10667 ? 'strength' : 'agility'}, the log’s buff list misses it</span>` : ''}`);
     return `<span class="cell"${l.length ? ` data-tip="${tipOf(lone ? `${l.length} of ${RULES.blastedMax} used` : `${l.length} used`, p, tip)}"` : ''}>${icons}${l.length ? '' : '<span class="sr">not seen</span>'}</span>`;
   };
@@ -306,8 +315,8 @@ function drawConsumables() {
   const shown = cats.filter(c => c.cols.length), flat = shown.flatMap(c => c.cols.map((x, i) => ({ x, st: (i ? '' : ' st') + (c.up ? ' up' : '') })));
   const HEAD2 = { 'Bane pots': Object.values(RULES.slayers) }; // columns with two icons in the header
   const at = $('#consumables .scroll'), pos = at ? [at.scrollLeft, at.scrollTop] : [0, 0];
-  $('#consumables').innerHTML = `<div class="bar"><div class="act"><button class="btn" id="unused" role="switch" aria-checked="${unused}"><i></i>Show misc</button><button class="btn" id="about">What the log can’t show</button></div></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : x[0] === 'Blasted Lands' ? ' bl' : ''}" aria-label="${E(x[0])}"><span>${x[0] === 'Elixirs' ? '<b>Elixirs</b>' : `${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${x[0] === 'Blasted Lands' ? peak(id => uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ')) : HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}`}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('#consumables').innerHTML = `<div class="bar"><div class="act"><button class="btn" id="unused" role="switch" aria-checked="${unused}"><i></i>Show misc</button></div></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : x[0] === 'Blasted Lands' ? ' bl' : ''}" aria-label="${E(x[0])}"><span>${x[0] === 'Elixirs' ? '<b>Elixirs</b>' : `${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${x[0] === 'Blasted Lands' ? five(id => uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ')) : HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}`}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   if (!flat.length) $('#consumables .scroll').innerHTML = `<div class="blank"><p>Nothing used here.</p></div>`;
   $('#consumables .scroll').scrollTo(...pos);
 }
@@ -323,9 +332,6 @@ function lightColumns(th) {
 }
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') lightColumns(e.target.closest?.('.bag thead th:not(.corner)') || null); });
 document.documentElement.addEventListener('pointerleave', () => lightColumns(null));
-function openAbout() {
-  open($('#pop'), win('<div><h2>What the log can’t show</h2></div>', '', `<div class="db quest"><ul><li>Trash is not counted, except for Blasted Lands items, since they last into the bosses.</li><li>Mana potions, runes and other things used between fights are not in the log. They only show if they leave a buff that is still up when the next fight starts.</li></ul></div>`));
-}
 const uiPic = x => `<img src="${UI_ICONS[x[1]] || ''}" alt="${E(x[0])}">`, flaskPic = id => uiPic(RULES.flasks[id]);
 const abIcon = (id, k) => RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : /^inv_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
 function openUses(p) {
@@ -393,6 +399,7 @@ function blend(rs) {
   return m;
 }
 function show(r) {
+  MEMO = { row: new Map(), up: new WeakMap(), judge: new Map() };
   RAIDS = [].concat(r).sort((a, b) => b.date - a.date); GEAR = R = RAIDS[0]; MIX = RAIDS.length > 1 ? blend(RAIDS) : GEAR;
   const b = R.fights.filter(isBoss), ids = new Set(b.map(f => f[1])), k = new Set(b.filter(f => f[3]).map(f => f[1]));
   $('#sub').textContent = `${R.zone}, ${day(R.date)}. ${R.players.length} raiders, ${k.size} of ${Math.max(ids.size, RULES.bosses[R.zone] || 0)} bosses killed.`;
@@ -448,7 +455,6 @@ document.addEventListener('click', async e => {
   else if (t.id === 'unused') { unused = !unused; drawConsumables(); fade('#consumables .scroll'); const b = $('#unused'); b.focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) b.classList.add(unused ? 'go-on' : 'go-off'); }
   else if (t.id === 'add' || t.dataset.add) openAdd();
   else if (t.id === 'save') saveFile(t);
-  else if (t.id === 'about') openAbout();
   else if (t.id === 't-enchants' || t.id === 't-consumables') { history.replaceState(null, '', '#' + t.id.slice(2)); tab(); }
   else if (t.id === 'copy') { try { await navigator.clipboard.writeText(bookmark); $('#msg').textContent = 'Bookmark address copied.'; } catch { $('#msg').textContent = 'The browser blocked copying.'; } }
 });
@@ -631,14 +637,20 @@ function placeTip(x, y) {
 let tipOn = null, tipSize = [0, 0], tipAt = null;
 function showTip(t, e) { if (t !== tipOn) { const d = $('#tip'); if (d.matches(':popover-open')) d.hidePopover(); d.showPopover(); /* above an open window */ d.innerHTML = t.dataset.tip; tipOn = t; tipSize = [$('#tip').offsetWidth, $('#tip').offsetHeight]; }
   if (!tipAt) requestAnimationFrame(() => { placeTip(...tipAt); tipAt = null; }); tipAt = [e.clientX, e.clientY]; $('#tip').classList.add('on'); }
-document.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const t = e.target.closest?.('[data-tip]'); t ? showTip(t, e) : hideTip(); });
+document.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || going) return; const t = e.target.closest?.('[data-tip]'); t ? showTip(t, e) : hideTip(); });
 document.addEventListener('click', e => { const t = e.target.closest('[data-tip]'); t && !t.closest('button') ? showTip(t, e) : hideTip(); });
-document.addEventListener('scroll', hideTip, true);
+// No highlights or tooltips while a list moves. They are back a moment after it stops.
+let going = 0;
+document.addEventListener('scroll', e => {
+  hideTip(); const l = e.target; if (!l.classList?.contains('scroll')) return;
+  if (going) clearTimeout(going); else l.classList.add('going');
+  going = setTimeout(() => { going = 0; for (const x of document.querySelectorAll('.going')) x.classList.remove('going'); }, 110);
+}, { capture: true, passive: true });
 // A list that is wider than the window can be dragged with the mouse. A thumb scrolls it by itself.
 {
   let g = null, glide = 0; const eat = e => { e.preventDefault(); e.stopPropagation(); };
   const wide = t => { const l = t.closest?.('.scroll'); return l && l.scrollWidth > l.clientWidth + 1 ? l : null; };
-  addEventListener('pointerover', e => { const l = e.target.closest?.('.scroll'); if (l && !g) l.classList.toggle('pan', !!wide(l) && e.pointerType === 'mouse'); }, true);
+  addEventListener('pointerover', e => { const l = e.target.closest?.('.scroll'); if (l && !g && !l.contains(e.relatedTarget)) l.classList.toggle('pan', !!wide(l) && e.pointerType === 'mouse'); }, true);
   addEventListener('pointerdown', e => { cancelAnimationFrame(glide); g = null; const l = e.pointerType === 'mouse' && e.button === 0 && wide(e.target); if (!l) return;
     const b = l.getBoundingClientRect(); if (e.clientX - b.left > l.clientWidth || e.clientY - b.top > l.clientHeight) return; // the scrollbars
     g = { l, x: e.clientX, y: e.clientY, left: l.scrollLeft, top: l.scrollTop, on: false, v: 0, px: e.clientX, t: e.timeStamp }; }, true);

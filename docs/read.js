@@ -61,17 +61,21 @@ export async function readLog(ask, code, say, stopped) {
   const icon = s => (s || '').replace('.jpg', ''), known = new Map((rep.masterData?.abilities || []).map(a => [a.gameID, a]));
   const ids = [...known.values()].filter(a => a.name && isItem({ guid: a.gameID, name: a.name, abilityIcon: a.icon || '' })).map(a => a.gameID); if (known.has(11351)) ids.push(11351);
   const fightIDs = rep.fights.map(f => f.id), length = rep.endTime - rep.startTime, byFight = new Map(fightIDs.map(i => [i, []]));
-  const events = async (args, vars, from, to) => {
+  const parts = []; // how far each question is; they are asked at the same time
+  const events = async (args, vars) => {
+    const n = parts.push(0) - 1, out = [];
     for (let start = 0; start != null;) {
       const e = (await q(args, { fightIDs, start, end: length, ...vars })).events;
-      for (const x of e?.data || []) byFight.get(x.fight)?.push(x);
+      for (const x of e?.data || []) out.push(x);
       start = e?.nextPageTimestamp > start ? e.nextPageTimestamp : null;
-      say({ part: from + (to - from) * (start == null ? 1 : start / length) });
+      parts[n] = start == null ? 1 : start / length; say({ part: .1 + .7 * parts.reduce((a, b) => a + b, 0) / parts.length });
     }
+    return out;
   };
   // Only what is needed: the gear and buff list at each pull, and events of items.
-  await events(Q.gear, {}, .1, .3);
-  for (let i = 0; i < ids.length; i += 150) await events(Q.uses, { filter: `ability.id IN (${ids.slice(i, i + 150).join(', ')})` }, .3 + .5 * i / ids.length, .3 + .5 * Math.min(1, (i + 150) / ids.length));
+  const jobs = [[Q.gear, {}]]; for (let i = 0; i < ids.length; i += 150) jobs.push([Q.uses, { filter: `ability.id IN (${ids.slice(i, i + 150).join(', ')})` }]);
+  // Kept in the order of the questions, whichever answer comes first.
+  for (const l of await Promise.all(jobs.map(j => events(...j)))) for (const x of l) byFight.get(x.fight)?.push(x);
 
   // The shared reader expects events the way the site itself sends them.
   const players = new Set((rep.masterData?.actors || []).map(a => a.id));
@@ -106,13 +110,12 @@ export async function readLog(ask, code, say, stopped) {
   const name = async (kind, id) => { const r = await fetch(`https://nether.wowhead.com/forever/tooltip/${kind}/${id}`, { signal: AbortSignal.timeout(15000) }); return r.ok ? (await r.json()).name || '' : ''; };
   const used = new Set(Object.values(P).flatMap(p => [...p.uses.map(u => u[0]), ...Object.values(p.pull).flatMap(x => [...x[3], ...(x[4] || [])])]));
   for (const id in ab) if (!used.has(+id)) delete ab[id];
+  const icons = pictures(iconNames({ items, ab })); icons.catch(() => {});
   await many(Object.keys(items).filter(id => !items[id][0]), async id => { items[id][0] = await name('item', id); });
   await many(Object.keys(ab).filter(id => !ab[id][0] && /^(inv_|trade_)/.test(ab[id][1])), async id => { ab[id][0] = await name('spell', id); });
-  const icons = await pictures(iconNames({ items, ab }));
   const list = Object.values(P).filter(p => Object.keys(p.pull).length || p.uses.length);
   if (!list.length) throw fail('This log has no raiders in it.');
-  const l = await ask(Q.points).then(x => x.rateLimitData).catch(() => null);
-  console.log(`${code}: ${list.length} raiders, ${bosses.length} boss pulls, ${calls} requests${l ? `, ${Math.round(l.pointsSpentThisHour)} of ${l.limitPerHour} points used this hour` : ''}`);
-  return { v: 1, code, date: rep.startTime, zone: rep.zone?.name || rep.title || 'Raid', fights: fights.map(f => [f.id, f.boss, f.name, f.boss > 0 ? +!!f.kill : -1, f.start_time, f.end_time - f.start_time]), players: list, ab, items, ench, icons,
+  if (typeof window === 'undefined') ask(Q.points).then(x => x.rateLimitData).catch(() => null).then(l => console.log(`${code}: ${list.length} raiders, ${bosses.length} boss pulls, ${calls} requests${l ? `, ${Math.round(l.pointsSpentThisHour)} of ${l.limitPerHour} points used this hour` : ''}`));
+  return { v: 1, code, date: rep.startTime, zone: rep.zone?.name || rep.title || 'Raid', fights: fights.map(f => [f.id, f.boss, f.name, f.boss > 0 ? +!!f.kill : -1, f.start_time, f.end_time - f.start_time]), players: list, ab, items, ench, icons: await icons,
     ids: Object.fromEntries((rep.rankedCharacters || []).filter(c => c?.name).map(c => [c.name.toLowerCase(), c.id])) };
 }

@@ -144,7 +144,7 @@ window.RULES = {
     10692: ['Cerebral Cortex Compound', 'inv_potion_32'], 10693: ['Gizzard Gum', 'inv_misc_food_30'],
   },
   blastedMax: 3,
-  blastedRows: [[10667, 10669], [10668, 10692, 10693]], // every item has its own spot: two above three
+  blastedRow: [10667, 10669, 10668, 10692, 10693], // every item has its own spot, in this order
   // Elixirs by buff id: [name, icon]. They share one column.
   elixirs: {
     17538: ['Elixir of the Mongoose', 'inv_potion_32'], 11405: ['Elixir of Greater Strength', 'inv_potion_59'],

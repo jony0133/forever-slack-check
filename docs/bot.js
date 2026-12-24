@@ -45,9 +45,12 @@ const title = tt.querySelector('div');
     win.style.flexBasis = ''; h(); on.hidden = true; off.hidden = false; h(); on.hidden = false; off.hidden = true;
     win.style.flexBasis = tall + 'px'; if (at) sc.scrollTo(...at);
   };
-  for (const s of secs) new MutationObserver(() => level()).observe(s, { childList: true });
-  new MutationObserver(() => level(true)).observe(body3, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('resize', () => level(true)); addEventListener('raids', () => level(true)); document.fonts?.ready.then(() => level(true));
+  // Several reasons at once are one measurement, still before the page is painted.
+  let due = false, anew = false; const soon = fresh => { anew ||= !!fresh; if (due) return; due = true; queueMicrotask(() => { const f = anew; due = anew = false; level(f); }); };
+  let sized = 0; const resized = () => { sized ||= requestAnimationFrame(() => { sized = 0; soon(true); }); };
+  for (const s of secs) new MutationObserver(() => soon()).observe(s, { childList: true });
+  new MutationObserver(() => soon(true)).observe(body3, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', resized); addEventListener('raids', () => soon(true)); document.fonts?.ready.then(() => soon(true));
   const hero = el('hero'), find = $(FIELD ? '#find' : '#add') || el('none'), old = el('old'); hero3 = hero; body3.append(hero); const line = el('line3', 'did bro even flask..?'); const does = el('does3', 'Checks enchants and consumables for the whole raid'), peak = document.createElement('span'); peak.className = 'peak3'; peak.setAttribute('aria-hidden', 'true');
   peak.innerHTML = [RULES.icons.enchants, RULES.icons.consumables].map(i => `<img src="${UI_ICONS[i]}" alt="">`).join(''); find.append(peak);
   // The start page is one window: the name in its header, the link field below

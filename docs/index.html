@@ -109,9 +109,8 @@ section[hidden]{display:none}
 .rh{position:sticky;top:0;z-index:3;height:28px;font-size:15px;color:var(--gold);background:linear-gradient(#3a332b,#1b1714);border-bottom:1px solid #000;box-shadow:0 1px 0 #6d5526}
 .rh span{text-align:left;white-space:nowrap}.rh span:first-child{grid-column:1/4}
 .pl{min-height:clamp(44px,(100dvh - 262px)/10,54px);text-align:left;border:0;border-bottom:1px solid #000;box-shadow:inset 0 1px 0 #ffffff0d;background:linear-gradient(90deg,#1d1a17cc,#12100ecc);position:relative}
-/* The highlight is its own layer, so hovering a row never redraws its icons */
-.pl::after{content:"";position:absolute;inset:0;background:#ffe3a01f;opacity:0;transition:opacity .15s;will-change:opacity;pointer-events:none}
-.pl:hover::after{opacity:1}
+/* Each row is painted on its own, so a hover never redraws the others. While the list scrolls (.going) nothing lights up. */
+.pl{z-index:0;transition:background-color .15s}.scroll:not(.going) .pl:hover{background-color:#ffe3a01f}
 .pl:focus-visible{outline-offset:-2px}
 .si{width:30px;height:30px;border-radius:4px;border:1px solid #000;box-shadow:0 0 0 1px var(--c,#a67a2e);display:block;flex:none}
 .nm{display:block;font-weight:700;font-size:16px;line-height:1.15;color:var(--c);text-shadow:1px 1px 0 #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -142,10 +141,9 @@ table{border-collapse:separate;border-spacing:0;font-size:14px;margin:0}
 .bag tbody button:hover{background:#5a4320}
 .bag tbody button:focus-visible{outline-offset:-2px}
 .bag td{height:43px;padding:0 1px;border-bottom:1px solid #000}
-.bag tbody tr:hover td{background:#ffffff12}
 /* Sections are separate panels with a dark gap between them */
 .bag .st,.bag .cat th:not(.corner){border-left:6px solid #0c0a08}.bag td{background:#ffffff06}
-.bag td.up{background:#ffd10012}.bag tbody tr:hover td.up{background:#ffd10026}.bag .st.up,.bag .cat th.up:not(.corner){border-left-width:12px}
+.bag td.up{background:#ffd10012}.bag .st.up,.bag .cat th.up:not(.corner){border-left-width:12px}
 /* Pointing at a header lights its column, or every column of its section, the way a row lights up */
 @property --hot{syntax:"<color>";inherits:false;initial-value:#fff0}
 .bag.bag tbody td,.bag.bag .cn th,.bag.bag .cat th:not(.corner){background-image:linear-gradient(var(--hot),var(--hot))!important;transition:--hot .18s ease-out}

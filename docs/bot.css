@@ -110,15 +110,15 @@ background:radial-gradient(90% 70% at 50% 0,#1b1f22,#0c0d0f 75%) #0c0d0f}
 .b3 .bag .st,.b3 .bag .cat th:not(.corner){border-left:1px solid #ffffff1c}.b3 .bag .st.up,.b3 .bag .cat th.up:not(.corner){border-left:1px solid #ffffff1c}
 .b3 .bag td{border-bottom:1px solid #ffffff0d;background:none}.b3 .bag td.up{background:none}
 .b3 .bag tbody th{background:#15171a;box-shadow:inset 0 -1px 0 #ffffff0d,inset -1px 0 0 #ffffff0d}.b3 .bag tbody button:hover{background:#ffffff14}
-.b3 .bag tbody tr:hover td{background-color:#ffffff0f}.b3 .bag tbody tr:hover td.up{background-color:#ffffff0f}
+.b3 .scroll:not(.going) .bag tbody tr:hover{background-color:#ffffff0f}
 .b3 .cn .ex::after{filter:grayscale(1) brightness(1.15)}
 .b3 .ib{border-width:1px;border-radius:6px;background:#0c0d0f;box-shadow:none}.b3 .ib img,.b3 .ib .noi{border-radius:5px}.b3 .ib::before{display:none}
 .b3 .cell .ib:not(.void){border:0;border-radius:6px;box-shadow:0 0 0 1px #ffffff24}.b3 .cell .ib:not(.void) img{border-radius:6px}
-.b3 .ib.void,.b3 .cell .ib.void{border:1px solid #ffffff0f;background:#ffffff05;box-shadow:none}
+.b3 .ib.void,.b3 .cell .ib.void{border:1px solid #1e2225;background:linear-gradient(#070809,#0d0f10);box-shadow:inset 0 2px 5px #000000d9,inset 0 0 0 1px #0000004d,0 1px 0 #ffffff0a}
 .b3 .ib.bad{border:2px solid var(--red)}.b3 .sl .ib.low,.b3 .key .ib.low{border:2px solid #747a7f}
 .b3 .cell.row::before{border-color:#ffffff4d;border-radius:8px;background:#ffffff12;box-shadow:none}
 .b3 .rh{height:34px;font:500 14px/1 var(--ui);color:var(--dim);background:#191c1f;border-bottom:1px solid var(--edge);box-shadow:none}
-.b3 .pl{background:none;border-bottom:1px solid #ffffff0d;box-shadow:none}.b3 .pl::after{background:#ffffff0f}.b3 .sl .dot{background:#4b5054}
+.b3 .pl{background:none;border-bottom:1px solid #ffffff0d;box-shadow:none}.b3 .scroll:not(.going) .pl:hover{background-color:#ffffff0f}.b3 .sl .dot{background:#4b5054}
 .b3 #enchants{padding-top:14px}.b3 .oth{border-color:#7d4a45;color:#e79f97}
 /* tooltips */
 .b3 .tip{background:#1f2326f7;border:1px solid #ffffff2b;border-radius:10px;box-shadow:0 10px 28px #000a;padding:10px 13px 11px;font:400 14px/1.4 var(--ui);letter-spacing:0;text-shadow:none;color:#dfe3e5}
@@ -366,9 +366,9 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 /* Consumables: lower buttons, and rows as tall as on the Enchants tab */
 @media(min-width:761px){.b3 #consumables .bar{padding-block:9px 10px}.b3 #consumables .bar .btn{min-height:27px;padding-block:0;font-size:14px}.b3 #unused i{height:14px;width:28px}.b3 #unused i::after{top:3px;width:8px;height:8px}.b3 #unused[aria-checked=true] i::after{transform:translateX(14px)}
 .b3 .bag{--rh:clamp(44px,(100dvh - 312px)/10,54px)}.b3 .bag td{height:var(--rh)}.b3 .bag tbody button{min-height:var(--rh)}}
-/* Blasted Lands: five small spots, two above three */
-.b3 .bag .bl{width:1px}.b3 .peak{display:flex;flex-direction:column;align-items:center;gap:2px;padding-inline:10px}.b3 .peak>span{display:flex;gap:3px}
-.b3 .cell .peak .ib{--z:max(17px,calc((var(--rh,44px) - 14px)/2))}.b3 .cell .peak .ib,.b3 .cell .peak .ib img{border-radius:4px!important}.b3 .peak .ct{font-size:12px;line-height:12px;right:-2px;bottom:-2px}.b3 .bag .cn .peak .mi{width:16px;height:16px;border-radius:4px}
+/* Blasted Lands: five spots in one row */
+.b3 .bag .bl{width:1px}.b3 .five{--f:26px;display:flex;gap:6px;justify-content:center;padding-inline:8px}@media(min-width:1560px){.b3 .five{--f:32px}}
+.b3 .cell .five .ib{--z:var(--f)}.b3 .cell .five .ib,.b3 .cell .five .ib img{border-radius:5px!important}.b3 .five .ct{font-size:12px;line-height:12px;right:-2px;bottom:-2px}.b3 .bag .cn .five .mi{width:var(--f);height:var(--f);border-radius:5px}
 
 /* Start page: one window, like the raid's. The name is in the header, the link field below. */
 .b3.start .hero{padding-block:max(52px,7vh)}.b3 .one3{flex:none;width:min(660px,100%);margin:auto;border:1px solid #ffffff1c;border-radius:14px;background:#15191b;box-shadow:0 14px 40px #0007}
@@ -433,3 +433,9 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3 details.fl:not([open]){margin-bottom:0}.b3 details.fl[open]+.sum{display:none}.b3 details.fl[open] .pu,.b3 .sum{animation:fade .22s ease-out}
 .b3 .pu{margin-bottom:9px}.b3 .pu h4{margin:0 0 1px;font:500 13px/20px var(--ui);color:#959ca1}
 @media(prefers-reduced-motion:reduce){.b3 .fl summary svg{transition:none}.b3 details.fl[open] .pu,.b3 .sum{animation:none}}
+/* An elixir a raider did not have: a grey dot, like an empty slot on the Enchants tab */
+.b3 .cell.row .gap{visibility:visible;display:grid;place-items:center;border:0!important;background:none!important;box-shadow:none!important}.b3 .cell.row .gap::before{display:none}.b3 .cell.row .gap::after{content:"";position:static;width:5px;height:5px;border:0;border-radius:50%;background:#4b5054;box-shadow:none}.b3 .cell.row[data-none]::before{display:none}
+/* Smooth scrolling in the table: each row is painted on its own, icons need no position (the number sits in the same grid cell), and nothing lights up while the list moves */
+.b3 .bag tbody tr{position:relative;z-index:0}.b3 .bag .ib{position:static}.b3 .bag .ib{display:grid;grid-template:100%/100%}.b3 .bag .ib>*{grid-area:1/1}.b3 .bag .ct{position:static;place-self:end;margin:0 0 -1px}.b3 .bag .ct.of{margin-right:-1px}.b3 .bag :is(.duo,.five) .ct{margin:0 -2px -2px 0}
+@media(min-width:1560px){.b3 .bag .cell.row .ct{margin:0 0 -1px}}
+.b3 .going .bag tbody button:hover{background:none;transition:none}.b3 .going .cell.row:hover::before{opacity:0;transform:scale(.94,.7);transition:none}

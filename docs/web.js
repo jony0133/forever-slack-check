@@ -73,9 +73,20 @@ async function keep(raid, room) {
 }
 const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', old: !r.players[0].quiet && can(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
 
+// The names of all guilds, for the search. They are kept in this browser for a day; what is typed is never sent anywhere.
+let guilds = null;
+async function names() {
+  const box = await window.caches?.open('slack-guilds').catch(() => null), had = await box?.match('guilds').then(r => r?.json()).catch(() => null);
+  if (had && Date.now() - had.at < 864e5) return had.list;
+  const list = await (await code).allGuilds(SERVER ? (q, v) => viaServer(q, v, () => {}) : query).catch(e => { if (had) return null; throw e; }); if (!list) return had.list;
+  box?.put('guilds', new Response(JSON.stringify({ at: Date.now(), list }))).catch(() => {}); return list;
+}
+const guildList = () => guilds ||= names().catch(e => { guilds = null; throw e; });
+
 window.WEB = {
   back, signIn, home: HOME, client, fixed: !!window.WEB_CLIENT, server: !!SERVER, signedIn: () => !!token(),
   setClient: id => put(K, id), signOut: () => put(T, null),
+  warm: () => { if (SERVER) guildList().catch(() => {}); }, // called at the first letter, so the names are there at the third
   // The questions the page would otherwise ask the program on your own computer
   async ask(u) {
     await ready;
@@ -84,6 +95,7 @@ window.WEB = {
     if (f && !kept[f[1]]) throw Error('This raid is no longer kept in this browser. Paste its link again.');
     if (f?.[2]) { const { iconNames, pictures } = await code, n = iconNames(kept[f[1]].r); Object.assign(pics, await pictures(n.filter(x => !pics[x]))); return Object.fromEntries(n.filter(x => pics[x]).map(x => [x, pics[x]])); }
     if (f) return kept[f[1]].r;
+    if (u.startsWith('api/find?')) { if (!can()) throw out; const text = new URLSearchParams(u.slice(9)).get('text'); return { guilds: (await code).findGuilds(await guildList(), text) }; }
     if (u.startsWith('api/logs?')) { if (!can()) throw out; return (await code).listLogs(query, new URLSearchParams(u.slice(9)).get('text').slice(0, 300)); }
     throw Error('Not found');
   },

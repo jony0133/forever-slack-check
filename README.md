@@ -6,10 +6,8 @@ Slack Checker checks enchants and consumables for WoW Forever (World of Warcraft
 
 ## Use it
 
-1. Open the page and paste a log link, or a guild link to import all raids of that guild since a date.
-2. Send the address of the opened raid to others. Nobody has to sign in, except for private logs.
-
-"Save as HTML" makes one HTML file of the raid, to keep or send.
+1. Open the page and paste a log link, or search for a guild by name to import all raids of that guild since a date.
+2. "Copy link" copies the link to the opened raid, to send to others. Nobody has to sign in, except for private logs.
 
 ## Host your own
 

@@ -42,7 +42,7 @@ h1{white-space:nowrap}
 /* on the bottom bar the slider opens upward */
 .b3 .dock .music-pop{top:auto;bottom:100%;margin:0 0 10px;animation:none}.b3 .dock .music-pop::before{top:auto;bottom:-12px;height:12px}
 .b3 .dock .music-wrap{margin-right:8px}.b3 .hero .music-wrap{position:absolute;top:22px;right:28px}.b3 .hero .music-pop{left:auto;right:-6px;transform:none}
-.b3 .win>section>.scroll:last-of-type{margin-bottom:28px}
+.b3 .win>section>.frame:last-of-type{margin-bottom:28px}
 .b3.start #app>.win,.b3.start .dock{visibility:hidden}
 .b3 .hero{display:none}.b3.start .hero{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:clamp(18px,7vh,90px) 16px 16px;overflow:auto}
 .b3.start .hero .face3{flex:none;width:clamp(88px,14vh,126px)}.b3.start .hero h1{font-size:clamp(40px,7vh,62px);margin:10px 0 26px}
@@ -101,8 +101,10 @@ background:radial-gradient(90% 70% at 50% 0,#1b1f22,#0c0d0f 75%) #0c0d0f}
 .b3 .rd strong{font:600 26px/1.1 var(--ui);color:#f1f3f4;text-shadow:none}.b3 .many .rd strong{font-size:18px}.b3 .rd small{color:var(--dim);text-shadow:none}
 .b3 .pips{gap:4px}.b3 .pips i{width:12px;height:4px;border-radius:2px;transform:none;border:0;background:#ffffff26;box-shadow:none}.b3 .pips i.k{background:#c9cdd0}
 /* tables */
-.b3 .bar{padding:12px 14px}.b3 .scroll{margin:0 12px;border:1px solid var(--edge);border-radius:10px;box-shadow:none;background:#101214;scrollbar-color:#4b5054 transparent}
-.b3 .win>section>.scroll:last-of-type{margin-bottom:14px}.b3 .scroll:has(>.few){max-width:calc(100% - 24px)}
+.b3 .bar{padding:12px 14px}/* A list cut to a rounded shape cannot be scrolled by the graphics card. So the list and the window around it are square, and .frame draws the rounded line and corners on top. */
+.b3 #app>.win{overflow:visible}.b3 .frame{position:relative;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;margin:0 12px;padding:1px;overflow:hidden;background:#101214}.b3 .frame::after{content:"";position:absolute;inset:0;z-index:5;border:1px solid var(--edge);border-radius:10px;box-shadow:0 0 0 6px var(--panel);pointer-events:none}
+.b3 .scroll{margin:0;border:0;border-radius:0;box-shadow:none;background:#101214;scrollbar-color:#4b5054 transparent}
+.b3 .win>section>.frame:last-of-type{margin-bottom:14px}
 .b3 .db{scrollbar-color:#4b5054 transparent}
 .b3 .mi,.b3 .si{border:0;border-radius:5px;box-shadow:none}
 .b3 .bag thead th,.b3 .bag .corner{background:#191c1f!important}.b3 .bag .corner{color:var(--dim);box-shadow:inset 0 -1px 0 var(--edge)!important}
@@ -116,7 +118,7 @@ background:radial-gradient(90% 70% at 50% 0,#1b1f22,#0c0d0f 75%) #0c0d0f}
 .b3 .cell .ib:not(.void){border:0;border-radius:6px;box-shadow:0 0 0 1px #ffffff24}.b3 .cell .ib:not(.void) img{border-radius:6px}
 .b3 .ib.void,.b3 .cell .ib.void{border:1px solid #1e2225;background:linear-gradient(#070809,#0d0f10);box-shadow:inset 0 2px 5px #000000d9,inset 0 0 0 1px #0000004d,0 1px 0 #ffffff0a}
 .b3 .ib.bad{border:2px solid var(--red)}.b3 .sl .ib.low,.b3 .key .ib.low{border:2px solid #747a7f}
-.b3 .cell.row::before{border-color:#ffffff4d;border-radius:8px;background:#ffffff12;box-shadow:none}
+
 .b3 .rh{height:34px;font:500 14px/1 var(--ui);color:var(--dim);background:#191c1f;border-bottom:1px solid var(--edge);box-shadow:none}
 .b3 .pl{background:none;border-bottom:1px solid #ffffff0d;box-shadow:none}.b3 .scroll:not(.going) .pl:hover{background-color:#ffffff0f}.b3 .sl .dot{background:#4b5054}
 .b3 #enchants{padding-top:14px}.b3 .oth{border-color:#7d4a45;color:#e79f97}
@@ -172,7 +174,7 @@ body.b3:not(.start) .face3,body.b3:not(.start) .face3 *{animation:none;transitio
 .b3 .pips{width:100%;gap:4px}.b3 .pips i,.b3 .pips i.k{flex:0 1 26px;min-width:0;width:auto;height:auto;aspect-ratio:1;border-radius:6px}.b3 .pips img{border-radius:6px}
 .b3 .many .cards{max-height:26vh;overflow:auto}
 .b3.start .hero{padding-top:max(52px,7vh)}}
-@media(max-width:440px){.b3 #app{padding-inline:4px}.b3 .tabs button{font-size:14px;padding-inline:8px 11px;gap:5px}.b3 .dl{padding-left:8px}.b3 .mid .face3{width:50px;margin-left:-25px;top:10px}.b3 .rd strong{font-size:22px}.b3 .pips{gap:3px}.b3 .bar{padding:10px 8px}.b3 .scroll{margin-inline:8px}.b3 .bar .btn,.b3 .bar .seg button{font-size:14px;padding-inline:10px}}
+@media(max-width:440px){.b3 #app{padding-inline:4px}.b3 .tabs button{font-size:14px;padding-inline:8px 11px;gap:5px}.b3 .dl{padding-left:8px}.b3 .mid .face3{width:50px;margin-left:-25px;top:10px}.b3 .rd strong{font-size:22px}.b3 .pips{gap:3px}.b3 .bar{padding:10px 8px}.b3 .frame{margin-inline:8px}.b3 .bar .btn,.b3 .bar .seg button{font-size:14px;padding-inline:10px}}
 /* too low for a table: the page itself scrolls instead of squashing it */
 @media(max-height:460px){html{overflow:auto}body.b3:not(.start){overflow:visible;height:auto}.b3:not(.start) #app{height:460px}.b3.start .line3{margin-bottom:16px}.b3 .old{margin-top:20px}}
 @media(max-width:700px) and (max-height:600px){html{overflow:auto}body.b3:not(.start){overflow:visible;height:auto}.b3:not(.start) #app{height:600px}}
@@ -260,7 +262,7 @@ body.b3:not(.start) .face3,body.b3:not(.start) .face3 *{animation:none;transitio
 /* Home, and deleting a previous import */
 .b3 .home3{display:inline-flex;align-items:center;gap:7px}.b3 .home3 svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:translate .18s}.b3 .home3:hover svg{translate:-2px 0}
 .b3 .im3{position:relative}
-@media(max-width:700px){.b3 .dock .home3,.b3 .dock #save{flex:1;justify-content:center}}
+@media(max-width:700px){.b3 .dock .home3{flex:1;justify-content:center}}
 .b3 section{animation-name:fade}
 /* Previous imports: the raider count, and the roster that hangs under it */
 .b3 .sl3 .s3{margin-top:2px;white-space:nowrap}.b3 .sl3 .ppl{flex:none;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 7px;border:1px solid #ffffff24;border-radius:7px;background:#ffffff12;color:#c9ced1;font:500 14px/1 var(--ui);transition:background-color .18s,border-color .18s,color .18s}.b3 .ppl svg{width:13px;height:13px;fill:currentColor;flex:none}
@@ -378,7 +380,7 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3.start .hero :is(#find,#add){width:100%}.b3.start .hero #add{justify-content:space-between}.b3.start .does3{margin:0;font-size:15px;text-align:left}.b3.start .old{margin:0}
 @media(max-width:480px){.b3 .hd3{gap:14px;padding:18px}.b3.start .hero .face3{width:60px}.b3.start .hero h1{font-size:27px}.b3 .bd3{padding:18px}}
 /* At most ten raiders at once, the rest scrolls. A list of ten or fewer has no limit, so it never scrolls for a few pixels. */
-.b3 #enchants .scroll:has(.pl:nth-of-type(11)){max-height:577px}.b3 #consumables .scroll:has(tbody tr:nth-child(11)){max-height:637px}
+.b3 #enchants .scroll:has(.pl:nth-of-type(11)){max-height:575px}.b3 #consumables .scroll:has(tbody tr:nth-child(11)){max-height:635px}
 /* The gap between the raider count and its roster belongs to the count, so the pointer can cross it */
 .b3 .sl3 .ppl{position:relative}.b3 .sl3 .ppl.up::after{content:"";position:absolute;inset:-9px 0}
 /* Warnings or all: a switch with two equal halves in one sunken track. The raised plate lies on the half that is on and slides to the other one. */
@@ -389,7 +391,7 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 @media(max-width:899px){.b3 .flt{width:124px;height:34px}}
 /* The switch sits centred over the warnings below it. Its right end is the end of their column. */
 @media(min-width:900px){.b3 .rh .r0{padding-right:0}.b3 .flt{width:84px}}
-@media(min-width:900px){.b3 #enchants .bar~.scroll .flt{margin-right:20px}}@media(min-width:900px) and (max-width:1100px){.b3 .rh .r0{padding-right:0}.b3 .flt{margin-right:-8px}}
+@media(min-width:900px){.b3 #enchants .bar~.frame .flt{margin-right:20px}}@media(min-width:900px) and (max-width:1100px){.b3 .rh .r0{padding-right:0}.b3 .flt{margin-right:-8px}}
 /* The half that is on is dark like the page behind the window, in a lighter track */
 .b3 .flt{border-color:#ffffff1f;background:#2a2f32;box-shadow:none}.b3 .flt .thumb{background:#0c0e0f;box-shadow:0 0 0 1px #ffffff14}
 .b3 .rh .flt button[aria-pressed]{background:none!important}
@@ -405,7 +407,7 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 @media(max-width:520px){body.b3.don:not(.start) .by3 .who3{display:none}body.b3.don:not(.start) .by3 .dn3::before{display:none}}
 /* copy the link of an import; the list of raiders opens to the right of its count */
 .b3 .sl3 .cp3{flex:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 7px;border:1px solid #ffffff1a;border-radius:7px;background:#ffffff0d;color:#c9ced1;font:500 14px/1 var(--ui);transition:background-color .18s,border-color .18s,color .18s}
-.b3 .sl3 .cp3 span{min-width:42px}.b3 .cp3 svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.b3 .sl3 .cp3:hover{background:#ffffff33;border-color:#ffffff70;color:#fff}.b3 .sl3 .cp3.ok{color:#a9d98c}
+.b3 .sl3 .cp3 span{min-width:42px}:is(.b3 .cp3,.b3 #link) svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.b3 .sl3 .cp3:hover{background:#ffffff33;border-color:#ffffff70;color:#fff}.b3 .sl3 .cp3.ok{color:#a9d98c}
 @media(min-width:521px){.b3 .sl3 .ppl.up::after{inset:0 -9px 0 0}}
 @media(max-width:520px){.b3 .sl3 .cp3{grid-area:2/3;justify-self:end;height:22px;padding:0 7px;margin-right:-3px}.b3 .sl3 .cp3 span{display:none}.b3 .sl3 .cp3.ok{border-color:#a9d98c}.b3 .sl3 .ppl{grid-area:2/4}}
 /* the elixirs have a word above their brace, not an icon */
@@ -414,7 +416,7 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3 .sl3{padding-left:26px}.b3 .sl3 h3,.b3 .sl3 p{margin-left:-10px}.b3 .sl3 .bar3.on{transform:translateX(-8px);background:#ffffff26}.b3 .sl3 .bar3.on::after{opacity:.5}
 .b3 .sl3 .bar3.on .zs3{filter:brightness(.6) saturate(.8)}.b3 .sl3 .zone-3003.on .zs3{filter:brightness(1.22) saturate(.82)}.b3 .sl3 .zone-3002.on .zs3{filter:contrast(.75) brightness(.4) saturate(1.18)}
 @media(max-width:520px){.b3 .sl3{padding-left:18px}.b3 .sl3 h3,.b3 .sl3 p{margin-left:-8px}.b3 .sl3 .bar3.on{transform:translateX(-5px)}}
-/* the row under the header: what the marks mean or the switches on the left, "Save as HTML" on the right */
+/* the row under the header: what the marks mean or the switches on the left, "Copy link" on the right */
 .b3 .sv3{display:none}
 @media(min-width:761px){.b3 .sv3{display:block;position:relative;z-index:3;height:0;flex:none}.b3 .sv3 .btn{position:absolute;right:13px;top:9px;min-height:27px;padding-block:0;font-size:14px;white-space:nowrap}
 .b3 #enchants{padding-top:0}.b3 #enchants .key{order:-1;height:46px;padding:0 150px 0 16px}}
@@ -434,8 +436,25 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3 .pu{margin-bottom:9px}.b3 .pu h4{margin:0 0 1px;font:500 13px/20px var(--ui);color:#959ca1}
 @media(prefers-reduced-motion:reduce){.b3 .fl summary svg{transition:none}.b3 details.fl[open] .pu,.b3 .sum{animation:none}}
 /* An elixir a raider did not have: a grey dot, like an empty slot on the Enchants tab */
-.b3 .cell.row .gap{visibility:visible;display:grid;place-items:center;border:0!important;background:none!important;box-shadow:none!important}.b3 .cell.row .gap::before{display:none}.b3 .cell.row .gap::after{content:"";position:static;width:5px;height:5px;border:0;border-radius:50%;background:#4b5054;box-shadow:none}.b3 .cell.row[data-none]::before{display:none}
+.b3 .cell.row .gap{visibility:visible;display:grid;place-items:center;border:0!important;background:none!important;box-shadow:none!important}.b3 .cell.row .gap::before{display:none}.b3 .cell.row .gap::after{content:"";position:static;width:5px;height:5px;border:0;border-radius:50%;background:#4b5054;box-shadow:none}
 /* Smooth scrolling in the table: each row is painted on its own, icons need no position (the number sits in the same grid cell), and nothing lights up while the list moves */
 .b3 .bag tbody tr{position:relative;z-index:0}.b3 .bag .ib{position:static}.b3 .bag .ib{display:grid;grid-template:100%/100%}.b3 .bag .ib>*{grid-area:1/1}.b3 .bag .ct{position:static;place-self:end;margin:0 0 -1px}.b3 .bag .ct.of{margin-right:-1px}.b3 .bag :is(.duo,.five) .ct{margin:0 -2px -2px 0}
 @media(min-width:1560px){.b3 .bag .cell.row .ct{margin:0 0 -1px}}
-.b3 .going .bag tbody button:hover{background:none;transition:none}.b3 .going .cell.row:hover::before{opacity:0;transform:scale(.94,.7);transition:none}
+.b3 .going .bag tbody button:hover{background:none;transition:none}
+.b3 #link{gap:6px;padding-inline:9px 11px}.b3 #link span{min-width:54px;text-align:left}.b3 #link.ok{color:#a9d98c}
+@media(max-width:760px){.b3 #link span{min-width:0}}
+/* A log with more than one raid: the names share the title, and a gap parts their bosses */
+.b3 .rd strong i{font-style:normal;color:#7b8287}.b3 .rd strong span{white-space:nowrap}.b3 .pips .nx{margin-left:14px}@media(max-width:600px){.b3 .pips .nx{margin-left:5px}}
+.b3 .sl3 .n3>span{display:block;line-height:1.2}.b3 .sl3 .n3>span+span{font-size:14px}
+/* Deleting several imports: a checkbox on every row, and the buttons beside the search field */
+.b3 #pop .tl3{flex:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 14px 0 16px}.b3 #pop .tl3 .sq3{flex:1 1 160px;width:auto;margin:0}.b3 #pop .tl3 .btn{flex:none;min-height:42px;padding:0 14px;justify-content:center;white-space:nowrap}.b3 #pop .tl3 .btn[hidden]{display:none}
+.b3 #pop .tl3 .rd3:not(:disabled){color:#f0a79e;border-color:#f0a79e4d}.b3 #pop .tl3 .btn:disabled{opacity:.5;cursor:default}
+.b3 .ck3{flex:none;display:grid;place-items:center;box-sizing:border-box;width:0;height:18px;margin-right:-12px;border:0 solid #ffffff4d;border-radius:5px;background:#0006;opacity:0;overflow:hidden;transition:width .2s ease-out,margin .2s ease-out,opacity .2s,background-color .15s}.b3 .ck3 svg{width:14px;height:14px;fill:none;stroke:#15181a;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .12s}
+.b3 .pick .ck3{width:18px;margin-right:0;border-width:1px;opacity:1}.b3 .pick .bar3:disabled .ck3{opacity:0}.b3 .pick .ck .ck3{background:#d3d7d9;border-color:#d3d7d9}.b3 .pick .ck .ck3 svg{opacity:1}
+@media(max-width:520px){.b3 #pop .tl3{margin-left:10px}.b3 #pop .tl3.pick .sq3{flex-basis:100%}.b3 #pop .tl3.pick .btn{flex:1}.b3 .sl3 .ck3{position:absolute;left:12px;bottom:12px;margin:0}}
+@media(min-width:521px){.b3 .sl3 .d3{transition:color .3s,flex-basis .2s ease-out}.b3 .pick .d3{flex-basis:46px}}
+@media(prefers-reduced-motion:reduce){.b3 .ck3{transition:none}}
+/* The switch between the raids of one log, beside the title. The picked one is dark, like the switch above the enchants. */
+.b3 .rd strong .pt3{display:inline-flex;vertical-align:middle;gap:2px;margin:-3px 0 0 16px;padding:2px;border:1px solid #ffffff1f;border-radius:8px;background:#2a2f32}
+.b3 .pt3 button{height:22px;padding:0 10px;border:0;border-radius:6px;background:none!important;box-shadow:none!important;color:#a4abaf;font:500 13.5px/1 var(--ui);cursor:pointer;transition:color .18s}.b3 .pt3 button:hover{color:#e4e7e8}.b3 .pt3 [aria-pressed=true]{background:#0c0e0f!important;box-shadow:0 0 0 1px #ffffff14!important;cursor:default}
+@media(max-width:700px){.b3 .rd strong .pt3{display:flex;width:fit-content;margin:7px 0 2px}.b3 .pt3 button{height:30px}}

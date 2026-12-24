@@ -39,6 +39,23 @@ async function findGuild(ask, [region, server, name]) {
     const g = Object.values(d).flatMap(x => x?.data || []).find(g => g.name?.toLowerCase() === name || slug(g.name || '') === name); if (g) return g.id;
   }
 }
+// Every guild on the Forever servers, as [id, name, server, region]. Unlike people, these can be listed in full.
+export async function allGuilds(ask) {
+  const r = await ask(Q.servers), jobs = [], out = new Map();
+  for (const g of Object.values(r.worldData)) for (const s of g?.servers?.data || []) for (let p = 1, last = s.guilds?.last_page || 0; p <= last; p += 8) jobs.push([+s.id, p, Math.min(8, last - p + 1), s.name, g.slug]);
+  await Promise.all(Array.from({ length: 6 }, async () => { for (let j; (j = jobs.shift());) {
+    const d = (await ask(guildPages(j[0], j[1], j[2]))).guildData;
+    for (const g of Object.values(d).flatMap(x => x?.data || [])) if (g.name && !/^deleted?$/i.test(g.name)) out.set(g.id, [g.id, g.name, j[3], j[4]]);
+  } }));
+  return [...out.values()];
+}
+// The guilds that fit what is typed, the best first
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+export function findGuilds(all, text) {
+  const t = plain(text.slice(0, 60)), tight = t.replace(/ /g, ''); if (!t) return [];
+  const rank = n => n === t ? 0 : n.startsWith(t) ? 1 : n.split(' ').some(w => w.startsWith(t)) ? 2 : n.includes(t) || n.replace(/ /g, '').includes(tight) ? 3 : 9;
+  return all.map(g => [rank(plain(g[1])), g]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1], 'en')).slice(0, 12).map(([, g]) => ({ id: g[0], name: g[1], server: g[2], region: g[3] }));
+}
 export async function listLogs(ask, text, guilds = []) {
   const part = text.match(/\/guild\/(?!id\/)([a-z]{2})\/([^/?#]+)\/([^/?#]+)/i)?.slice(1).map(x => { try { return decodeURIComponent(x.replace(/\+/g, ' ')).toLowerCase(); } catch { return x.toLowerCase(); } });
   const id = part ? guilds.find(g => g.region.toLowerCase() === part[0] && slug(g.server) === part[1] && (g.name.toLowerCase() === part[2] || slug(g.name) === part[2]))?.id || await findGuild(ask, part) : text.match(/\/guild\/(?:[a-z-]+\/)?(\d+)/)?.[1];

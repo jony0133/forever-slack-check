@@ -118,9 +118,26 @@ window.RULES = {
       ['Anti-Venom', [], /Anti-Venom$/], ['Magic Dust', [700], null], ['Flask of Petrification', [17624], null],
     ] },
   ],
-  // Bosses in each raid, hidden ones included (Barrow Deeps: 8 and Umbrinoth). A raid not listed here shows the bosses in its log.
-  bosses: { 'The Barrow Deeps': 9, 'Barrow Deeps': 9, 'Hyjal Summit': 13, 'Onyxia\'s Lair': 1 },
-  // The same bosses in the order WarcraftLogs shows them: number, name, picture if its number differs.
+  // The raid a boss belongs to
+  raidOf(id, own) { return Object.keys(this.bossList).find(z => this.bossList[z].some(b => b[0] === id)) || own; },
+  // One raid of a log that holds more: its own pulls and only the raiders who were in them. Trash goes with the boss pull closest in time.
+  part(r, zone) {
+    const own = String(r.zone).replace(/^The /, ''), bosses = r.fights.filter(f => f[1] > 0), away = (a, b) => Math.max(b[4] - a[4] - a[5], a[4] - b[4] - b[5], 0);
+    const fights = r.fights.filter(f => this.raidOf((f[1] > 0 ? f : bosses.reduce((x, b) => away(b, f) < away(x, f) ? b : x))[1], own) === zone), ids = new Set(fights.map(f => f[0]));
+    const only = o => Object.fromEntries(Object.entries(o || {}).filter(([f]) => ids.has(+f)));
+    const players = r.players.map(p => ({ ...p, pull: only(p.pull), spec: only(p.spec), uses: p.uses.filter(u => ids.has(u[1])), ...(p.blast ? { blast: p.blast.filter(b => ids.has(b[3])) } : {}), ...(p.quiet ? { quiet: p.quiet.filter(q => ids.has(q[1])) } : {}) })).filter(p => Object.keys(p.pull).length);
+    return { ...r, zone, fights, players };
+  },
+  // The raids in one log. WarcraftLogs names a log after one raid only, also when it holds pulls from more, so the bosses decide.
+  // `ids` are the bosses pulled. The raid with the most of them comes first. A boss no list knows belongs to the raid the log is named after.
+  raidsIn(name, ids = []) {
+    const own = String(name).replace(/^The /, ''), by = new Map();
+    for (const id of new Set(ids)) { const z = this.raidOf(id, own); by.set(z, (by.get(z) || 0) + 1); }
+    if (!by.size) by.set(own, 0);
+    return [...by].map(([zone, n]) => ({ zone, of: Math.max(n, this.bossList[zone]?.length || 0), n })).sort((a, b) => b.n - a.n || (b.zone === own) - (a.zone === own));
+  },
+  // Bosses in each raid, hidden ones included (Barrow Deeps: 8 and Umbrinoth), in the order WarcraftLogs shows them: number, name,
+  // picture if its number differs. A raid not listed here shows the bosses in its log.
   bossList: {
     'Barrow Deeps': [[3491, 'Chillhowl'], [3486, 'Elder Tangleclaw'], [3489, 'Khalith the Dreadspinner'], [3483, 'Well of Sorrow'], [3484, 'Amethrax'], [3487, 'Del\'lynar Songwood'], [3485, 'Ravus and Darlissa'], [3490, 'Sonya Darkhallow'], [3488, 'Umbrinoth']],
     'Hyjal Summit': [[3337, 'Bandalar, Summit Guardian'], [3338, 'Old Gloomlurker'], [3345, 'Gharalis the Abyssal'], [3346, 'Kathris the Haunted'], [3344, 'Ancient of Decay'], [3339, 'Time-Lost Battalion'], [3340, 'Sylvestris Dusksong'], [3341, 'Anara Chillwind'], [3342, 'Elder Minderel'], [3343, 'Tracker Stillwind'], [3347, 'Council of Thorns'], [3348, 'Nythus the Dreambound'], [3349, 'The Wild King']],
@@ -143,7 +160,6 @@ window.RULES = {
     10667: ['R.O.I.D.S.', 'inv_stone_15'], 10669: ['Ground Scorpok Assay', 'inv_misc_dust_02'], 10668: ['Lung Juice Cocktail', 'inv_drink_12'],
     10692: ['Cerebral Cortex Compound', 'inv_potion_32'], 10693: ['Gizzard Gum', 'inv_misc_food_30'],
   },
-  blastedMax: 3,
   blastedRow: [10667, 10669, 10668, 10692, 10693], // every item has its own spot, in this order
   // Elixirs by buff id: [name, icon]. They share one column.
   elixirs: {

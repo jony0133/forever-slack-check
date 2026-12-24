@@ -10,9 +10,7 @@ for (const o of [RULES, ...Object.values(RULES), GAME.ench, UI_ICONS]) if (o && 
 const TWO = unzip(GAME.two), SHIELD = unzip(GAME.shield), HELD = unzip(GAME.held);
 const num = n => Math.round(n).toLocaleString('en-US'), clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const icon = (n, q = '') => window.EXAMPLE && R === EXAMPLE && UI_ICONS[n] ? `<img class="${q}" crossorigin="anonymous" src="${UI_ICONS[n]}" alt="">` : /^[A-Za-z0-9+/=]+$/.test(ICONS[n] || '') ? `<img class="${q}" src="data:image/jpeg;base64,${ICONS[n]}" alt="">` : '<span class="noi"></span>';
-// Kept before anything is drawn, so "Save as HTML" can build a copy of this page with one raid inside.
-const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://assets.rpglogs.com; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width,initial-scale=1">' + [...document.querySelectorAll('link[href^="https://fonts.g"],link[rel=icon]')].map(e => e.outerHTML).join('') + '<style id="css">' + $('#css').textContent + '</style>', body: $('#app').outerHTML + [...document.querySelectorAll('#tip,#side,#pop')].map(e => e.outerHTML).join('') };
-const SAVED = window.SAVED_RAID, WEB = SAVED ? null : window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
+const WEB = window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
 // R is the raid being drawn. With several logs open, enchants use one of them (GEAR) and consumables all of them together (MIX).
 let RAIDS = [], GEAR = null, MIX = null;
 let R = null, ICONS = { ...UI_ICONS }, list = [], unused = false;
@@ -92,7 +90,7 @@ const gives = id => (GAME.ench[id]?.[0] || 'Enchant ' + id).split(/\d.* and .*\d
 // The enchant to name next to a weaker one: the best one with the same stat, else the first of the best.
 const aim = o => { const words = id => (GAME.ench[id]?.[0] || '').toLowerCase().match(/\b(?!armor|power|damage|attack|spells?\b)[a-z]{4,}/g) || [], has = words(o.ench), b = o.j.best || []; return b.find(x => words(x).some(w => has.includes(w))) || b[0]; };
 const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3H6c-.8 0-1.500.5-1.800 1.200l-3 7.100c-.1.200-.2.500-.2.700v2c0 1.100.9 2 2 2h6.300l-1 4.600v.3c0 .4.200.8.400 1.100L9.800 23l6.600-6.600c.4-.4.6-.9.6-1.400V5c0-1.100-.9-2-2-2zm4 0v12h4V3z"/></svg>';
-const weaker = o => `<p class="o wk">${DOWN}<span>Is:</span> ${E(gives(o.ench))}</p>${aim(o) ? `<p class="o wk to"><span>Should be:</span> ${E(gives(aim(o)))}</p>` : ''}`;
+const weaker = o => `<p class="o wk">${DOWN}<span>Was:</span> ${E(gives(o.ench))}</p>${aim(o) ? `<p class="o wk to"><span>Should be:</span> ${E(gives(aim(o)))}</p>` : ''}`;
 // Tooltip for one slot. Items that share an enchant share the lines below their names.
 function slotTip(list, i, all, many, extra = '') {
   const g = [];
@@ -107,7 +105,9 @@ function elsewhere(p) {
   const l = RAIDS.filter(r => r !== R).map(r => { const q = r.players.find(x => x.name === p.name && x.cls === p.cls); return [r, q ? new Set(issues(q).filter(a => !a.ench).map(a => a.i)).size : 0]; }).filter(x => x[1]);
   return l.length ? `<span class="oth" data-tip="${E('<b>No enchant in other raids</b>' + l.map(([r, n]) => `<p class="o">${E(raidName(r))}: ${n}</p>`).join(''))}">+${l.length}<span class="sr"> other raids with missing enchants</span></span>` : '';
 }
-const raidName = r => `${r.zone.replace(/^The /, '')}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+// A log can hold more than one raid. `r` is a raid, or its line in the list of imports.
+const zones = r => RULES.raidsIn(r.zone, r.fights ? r.fights.filter(isBoss).map(f => f[1]) : r.bosses), zoneName = r => zones(r).map(z => z.zone).join(' + ');
+const raidName = r => `${zoneName(r)}, ${new Date(+r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 // Which raiders the list shows: everyone, or only those with a warning
 let onlyWarn = true;
 function drawEnchants(to = $('#enchants')) {
@@ -133,9 +133,9 @@ function drawEnchants(to = $('#enchants')) {
   const split = rows.some(r => r.nb) && rows.some(r => !r.nb), shown = split && onlyWarn ? rows.filter(r => r.nb) : rows;
   const tabs = split ? `<span class="flt" role="group" aria-label="Show"><i class="thumb"></i><button data-only="1" aria-pressed="${onlyWarn}" aria-label="Only raiders with warnings">${TRI}</button><button data-only="" aria-pressed="${!onlyWarn}">All</button></span>` : '';
   const demo = l => pic(mini('enchants').replace('class="mi"', ''), l, 'q3');
-  to.innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh${split ? ' has' : ''}"><span class="r0"><span aria-hidden="true">Raider</span>${tabs}</span>${cols.map(i => `<span aria-hidden="true">${SLOT[i]}</span>`).join('')}</div>` +
+  to.innerHTML = (RAIDS.length > 1 ? `<div class="bar"><div class="act"><div class="seg" role="group" aria-label="Raid">${RAIDS.map((r, i) => `<button data-gear="${i}" aria-pressed="${r === R}">${E(raidName(r))}</button>`).join('')}</div></div></div>` : '') + `<div class="frame"><div class="scroll" style="--cols:${wide.map(n => `minmax(0,${n + .5}fr)`).join(' ')}"><div class="rh${split ? ' has' : ''}"><span class="r0"><span aria-hidden="true">Raider</span>${tabs}</span>${cols.map(i => `<span aria-hidden="true">${SLOT[i]}</span>`).join('')}</div>` +
     shown.map(r => `<button class="pl" data-p="${+r.p.id}" style="${col(r.p)}">${specIcon(r.p)}<span>${who(r.p)}</span>${r.nb ? `<span class="warn" aria-label="${r.nb} warnings">${TRI}${r.nb}${elsewhere(r.p)}</span>` : `<span class="good">BIS${elsewhere(r.p)}</span>`}<span class="cells">${cols.map(i => cell(r, i)).join('')}</span></button>`).join('') +
-    `</div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span><i class="dot ok"></i> BIS</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
+    `</div></div><div class="key"><span>${demo('bad')} No enchant</span><span>${demo('low')} Not the best enchant</span><span><i class="dot ok"></i> BIS</span><span>9/16 = worn on 9 of 16 boss pulls</span></div>`;
 }
 // All gear of one raider in one list: the item on the left, what its enchant gives on the right.
 function openGear(p) {
@@ -277,7 +277,7 @@ function drawConsumables() {
       const at = elixirSpots(), row = Array(Math.max(...at.values()) + 1).fill(null); for (const id of Object.keys(c)) row[at.get(id)] = id;
       const spots = row, top = spots.filter(Boolean); // an empty spot is a dot
       const img = id => RULES.elixirs[id] ? uiPic(RULES.elixirs[id]) : art(b[0]);
-      return `<span class="cell duo row"${top.length ? '' : ' data-none'}${top.length ? ` data-tip="${tipOf(b[0], p, top.map(id => `${E(buffName(id))}: ${noCount(id) && c[id] < of ? 'used, but the log can’t show on how many pulls' : `${c[id]} of ${of} boss pulls`}`))}"` : ''}>${top.length ? '' : '<span class="sr">not seen</span>'}${spots.map(id => id ? pic(img(id), '', '', noCount(id) && c[id] < of ? '' : upOn(c[id], of)) : '<span class="ib gap"></span>').join('')}</span>`;
+      return `<span class="cell duo row">${top.length ? '' : '<span class="sr">not seen</span>'}${spots.map(id => id ? pic(img(id), '', '', noCount(id) && c[id] < of ? '' : upOn(c[id], of), tipOf(buffName(id), p, [noCount(id) && c[id] < of ? 'Used, but the log can’t show on how many pulls' : `${c[id]} of ${of} boss pulls`])) : '<span class="ib gap"></span>').join('')}</span>`;
     }
     const ct = upOn(n, of), ap = b[0] === 'Attack power' && RULES.ap.find(a => c[a[0]] || (a[0] === 17038 && l.some(([id]) => /Firewater$/.test(buffName(id)))));
     return `<span class="cell" data-tip="${tipOf(b[0], p, l.map(([id, k]) => `${E(buffName(id))}: ${k} of ${of} boss pulls`))}">${pic(ap ? uiPic([ap[1], ap[2]]) : art(b[0]), '', '', ct)}</span>`;
@@ -306,17 +306,16 @@ function drawConsumables() {
   const five = one => `<span class="five">${RULES.blastedRow.map(one).join('')}</span>`;
   const used3 = new Map(P.map(p => [p, blastedOf(p)])), blasted = p => {
     const l = used3.get(p), kinds = new Map(); for (const x of l) kinds.set(x.id, (kinds.get(x.id) || 0) + 1);
-    const lone = RAIDS.length < 2 && l.length <= RULES.blastedMax;
-    const icons = five(id => kinds.has(id) ? pic(uiPic(RULES.blasted[id]), '', '', kinds.get(id) > 1 ? `<span class="ct">${kinds.get(id)}</span>` : '') : pic('', 'void'));
-    const tip = l.map(x => `${E(RULES.blasted[x.id][0])}<br><span class="on">${x.how === 'before' ? 'Used before' : 'Used on'} ${E(fightName(x.f))}${x.on.size ? `, up on ${x.on.size} boss pull${x.on.size > 1 ? 's' : ''}` : ''}</span>${[...x.on].some(f => byStat(p, f, x.id)) ? `<br><span class="on">Seen by their ${x.id === 10667 ? 'strength' : 'agility'}, the log’s buff list misses it</span>` : ''}`);
-    return `<span class="cell"${l.length ? ` data-tip="${tipOf(lone ? `${l.length} of ${RULES.blastedMax} used` : `${l.length} used`, p, tip)}"` : ''}>${icons}${l.length ? '' : '<span class="sr">not seen</span>'}</span>`;
+    const how = x => `<span class="on">${x.how === 'before' ? 'Used before' : 'Used on'} ${E(fightName(x.f))}${x.on.size ? `, up on ${x.on.size} boss pull${x.on.size > 1 ? 's' : ''}` : ''}</span>${[...x.on].some(f => byStat(p, f, x.id)) ? `<br><span class="on">Seen by their ${x.id === 10667 ? 'strength' : 'agility'}, the log’s buff list misses it</span>` : ''}`;
+    const icons = five(id => kinds.has(id) ? pic(uiPic(RULES.blasted[id]), '', '', kinds.get(id) > 1 ? `<span class="ct">${kinds.get(id)}</span>` : '', tipOf(RULES.blasted[id][0], p, l.filter(x => x.id === id).map(how))) : pic('', 'void'));
+    return `<span class="cell">${icons}${l.length ? '' : '<span class="sr">not seen</span>'}</span>`;
   };
   if (!unused && [...used3.values()].some(l => l.length)) cats.splice(cats.findIndex(c => c.up) < 0 ? cats.length : cats.findIndex(c => c.up), 0, { name: 'Blasted Lands', color: '#82c99a', cols: [['Blasted Lands', 'Blasted Lands', blasted]] });
   const shown = cats.filter(c => c.cols.length), flat = shown.flatMap(c => c.cols.map((x, i) => ({ x, st: (i ? '' : ' st') + (c.up ? ' up' : '') })));
   const HEAD2 = { 'Bane pots': Object.values(RULES.slayers) }; // columns with two icons in the header
   const at = $('#consumables .scroll'), pos = at ? [at.scrollLeft, at.scrollTop] : [0, 0];
   $('#consumables').innerHTML = `<div class="bar"><div class="act"><button class="btn" id="unused" role="switch" aria-checked="${unused}"><i></i>Show misc</button></div></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : x[0] === 'Blasted Lands' ? ' bl' : ''}" aria-label="${E(x[0])}"><span>${x[0] === 'Elixirs' ? '<b>Elixirs</b>' : `${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${x[0] === 'Blasted Lands' ? five(id => uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ')) : HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}`}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  <div class="frame"><div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : x[0] === 'Blasted Lands' ? ' bl' : ''}" aria-label="${E(x[0])}"><span>${x[0] === 'Elixirs' ? '<b>Elixirs</b>' : `${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${x[0] === 'Blasted Lands' ? five(id => uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ')) : HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}`}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
   if (!flat.length) $('#consumables .scroll').innerHTML = `<div class="blank"><p>Nothing used here.</p></div>`;
   $('#consumables .scroll').scrollTo(...pos);
 }
@@ -333,7 +332,7 @@ function lightColumns(th) {
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') lightColumns(e.target.closest?.('.bag thead th:not(.corner)') || null); });
 document.documentElement.addEventListener('pointerleave', () => lightColumns(null));
 const uiPic = x => `<img src="${UI_ICONS[x[1]] || ''}" alt="${E(x[0])}">`, flaskPic = id => uiPic(RULES.flasks[id]);
-const abIcon = (id, k) => RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : /^inv_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
+const abIcon = (id, k) => RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : RULES.elixirs[id] ? uiPic(RULES.elixirs[id]).replace('<img ', '<img class="mi" ') : /^inv_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
 function openUses(p) {
   const by = new Map(), bosses = new Set(R.fights.filter(isBoss).map(f => f[0])); // trash is left out
   for (const u of p.uses) { if (!bosses.has(u[1]) || !rowOf(u[0])) continue; if (!by.has(u[1])) by.set(u[1], []); by.get(u[1]).push(u); }
@@ -371,8 +370,8 @@ const GONE = 'slack-bot-deleted', gone = () => { try { return [].concat(JSON.par
 const day = t => new Date(+t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 function valid(r) { return r?.v === 1 && /^[A-Za-z0-9]{16}$/.test(r.code) && Array.isArray(r.players) && r.players.length && Array.isArray(r.fights) && r.items && r.ab && r.ench && r.players.every(p => p.sets && p.pull && p.spec && Array.isArray(p.uses)); }
 function picker() {
-  const all = [...list, ...Object.values(mine()).filter(r => !list.some(l => l.code === r.code)).map(r => ({ code: r.code, zone: r.zone, date: r.date, local: 1 }))].sort((a, b) => b.date - a.date);
-  const s = $('#raid'); s.innerHTML = all.map(r => `<option value="${E(r.code)}">${E(r.zone)}, ${day(r.date)}${r.local ? ' (this browser)' : ''}</option>`).join('');
+  const all = [...list, ...Object.values(mine()).filter(r => !list.some(l => l.code === r.code)).map(r => ({ ...listing(r), local: 1 }))].sort((a, b) => b.date - a.date);
+  const s = $('#raid'); s.innerHTML = all.map(r => `<option value="${E(r.code)}">${E(zoneName(r))}, ${day(r.date)}${r.local ? ' (this browser)' : ''}</option>`).join('');
   if (RAIDS.length > 1) s.insertAdjacentHTML('afterbegin', `<option value="">${RAIDS.length} raids together</option>`);
   s.hidden = all.length < 2; if (R) s.value = RAIDS.length > 1 ? '' : R.code; return all;
 }
@@ -398,19 +397,23 @@ function blend(rs) {
   });
   return m;
 }
-function show(r) {
+// `zone` is the raid to show of a log that holds more than one. Each has its own raiders and pulls, so they are never mixed.
+let WHOLE = null;
+function show(r, zone) {
+  WHOLE = r; const parts = zones(r).map(z => z.zone); if (parts.length > 1) r = RULES.part(r, parts.includes(zone) ? zone : zone = parts[0]);
   MEMO = { row: new Map(), up: new WeakMap(), judge: new Map() };
   RAIDS = [].concat(r).sort((a, b) => b.date - a.date); GEAR = R = RAIDS[0]; MIX = RAIDS.length > 1 ? blend(RAIDS) : GEAR;
-  const b = R.fights.filter(isBoss), ids = new Set(b.map(f => f[1])), k = new Set(b.filter(f => f[3]).map(f => f[1]));
-  $('#sub').textContent = `${R.zone}, ${day(R.date)}. ${R.players.length} raiders, ${k.size} of ${Math.max(ids.size, RULES.bosses[R.zone] || 0)} bosses killed.`;
+  const b = R.fights.filter(isBoss), k = new Set(b.filter(f => f[3]).map(f => f[1]));
+  $('#sub').textContent = `${zoneName(R)}, ${day(R.date)}. ${R.players.length} raiders, ${k.size} of ${zones(R).reduce((n, z) => n + z.of, 0)} bosses killed.`;
   if (RAIDS.length > 1) $('#sub').textContent = `${RAIDS.length} raids, ${MIX.players.length} raiders, ${MIX.fights.filter(isBoss).length} boss pulls.`;
-  $('#log').href = 'https://forever.warcraftlogs.com/reports/' + encodeURIComponent(R.code); $('#log').hidden = RAIDS.length > 1; canSave().then(ok => $('#save').hidden = !ok);
+  $('#log').href = 'https://forever.warcraftlogs.com/reports/' + encodeURIComponent(R.code); $('#log').hidden = RAIDS.length > 1; $('#link').hidden = RAIDS.length > 1;
   $('#raid').value = RAIDS.length > 1 ? '' : R.code; drawEnchants(); R = MIX; drawConsumables(); tab();
   // What the header needs: every boss of the raid, if it was killed and its picture.
   BOT.raids = RAIDS.map(r => {
     const b = r.fights.filter(isBoss), m = new Map(); for (const f of b) m.set(f[1], [f[2], !!(m.get(f[1])?.[1] || f[3] > 0), 'boss-' + (Object.values(RULES.bossList).flat().find(x => x[0] === f[1])?.[2] || f[1]), true]);
-    const l = (RULES.bossList[r.zone.replace(/^The /, '')] || []).map(([i, n, p]) => { const x = m.get(i); m.delete(i); return [n, !!x?.[1], 'boss-' + (p || i), !!x]; }); l.push(...m.values());
-    return { zone: r.zone.replace(/^The /, ''), date: r.date, n: r.players.length, bosses: l, pulls: b.length };
+    const all = zones(r), own = r.zone.replace(/^The /, ''), l = all.map(z => (RULES.bossList[z.zone] || []).map(([i, n, p]) => { const x = m.get(i); m.delete(i); return [n, !!x?.[1], 'boss-' + (p || i), !!x]; }));
+    (l[all.findIndex(z => z.zone === own)] || l[0]).push(...m.values()); for (const x of l.slice(1)) if (x[0]) x[0][4] = true; // where the next raid starts
+    return { zones: all.map(z => z.zone), parts, date: r.date, n: r.players.length, bosses: l.flat(), pulls: b.length };
   }); BOT.raids.all = MIX.players.length; dispatchEvent(new Event('raids'));
 }
 async function load(code) {
@@ -420,21 +423,6 @@ async function load(code) {
   catch { $('#sub').textContent = 'This raid could not be loaded. Reload the page to try again.'; }
 }
 function addIcons(r) { ICONS = { ...ICONS, ...(r.icons || {}) }; }
-// ---------- save one raid as a single file ----------
-let dl; const canSave = () => SAVED ? Promise.resolve(false) : dl ??= window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve({ save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/html' })); a.download = filename; a.click(); } });
-async function savedPage() {
-  const [game, rules, pics, app, bot, css] = await Promise.all(['gamedata.js', 'rules.js', 'icons.js', 'app.js', 'bot.js', 'bot.css'].map(async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r.text(); }));
-  const icons = {}; for (const n of [...Object.values(MIX.items).map(i => i[3]), ...Object.values(MIX.ab).map(a => a[1])]) if (ICONS[n]) icons[n] = ICONS[n];
-  const raid = JSON.stringify(RAIDS.map(({ v, code, date, zone, fights, players, ab, items, ench }, i) => ({ v, code, date, zone, fights, players, ab, items, ench, ...(i ? {} : { icons }) }))).replace(/</g, '\\u003c');
-  const js = t => '<scr' + 'ipt>' + t.replace(/<\/(?=script)/gi, '<\\/') + '</scr' + 'ipt>';
-  return '<!DOCTYPE html>\n<html lang="en" class="wait"><head>' + SHELL.head + '<style>' + css + '</style><title>' + E(MIX.zone) + ', ' + day(MIX.date) + '</title></head><body>' + SHELL.body + [game, rules, pics, 'window.SAVED_RAID = ' + raid + ';', app, bot].map(js).join('\n') + '</body></html>';
-}
-async function saveFile(b) {
-  const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Save as HTML', 2500); };
-  try { const d = new Date(+MIX.date), n = x => String(x).padStart(2, '0'); await (await canSave()).save({ filename: `${MIX.zone.replace(/[^A-Za-z0-9]+/g, '-')}-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}.html`, data: await savedPage() }); say('Saved'); }
-  // Closing the save question is a choice, not an error, so the button stays as it is.
-  catch (e) { if (!['declined', 'rate_limited'].includes(e?.code)) say('Could not save'); }
-}
 function openAdd() {
   open($('#pop'), win('<div><h2>Import</h2></div>', '', `<div class="db quest">
   <h3>Once</h3><p>Drag this button to your bookmarks bar. Ctrl+Shift+B shows the bar.</p>
@@ -443,7 +431,7 @@ function openAdd() {
   <ol><li>Open the log on WarcraftLogs and click the bookmark.</li><li>After two or three minutes, click “Copy and open Slack Checker”.</li><li>Click this page and press Ctrl+V. The raid opens.</li></ol>
   <p id="msg" role="status"></p>
   <details><summary>Dragging doesn’t work?</summary><p>Copy the bookmark address, add a bookmark for any page, then edit it and paste this as its address.</p><button class="btn" id="copy">Copy bookmark address</button></details>
-  <p class="fine">Works on a computer. The raid is kept in this browser only. “Save as HTML” makes a copy to send.</p></div>`));
+  <p class="fine">Works on a computer. The raid is kept in this browser only. “Copy link” gives a link to send.</p></div>`));
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
@@ -451,18 +439,18 @@ document.addEventListener('click', async e => {
   if (t.dataset.p) openGear(player(t.dataset.p));
   else if (t.dataset.cP) openUses(player(t.dataset.cP));
   else if (t.dataset.only !== undefined) { const on = !!t.dataset.only; if (on === onlyWarn) return; onlyWarn = on; drawEnchants(); $(`#enchants [data-only="${on ? 1 : ''}"]`).focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('#enchants .thumb').animate([{ transform: `translateX(${on ? 100 : 0}%)` }, { transform: `translateX(${on ? 0 : 100}%)` }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); for (const r of document.querySelectorAll('#enchants .pl')) r.animate?.([{ opacity: .3 }, { opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 220, easing: 'ease-out' }); }
+  else if (t.dataset.part) { if (t.getAttribute('aria-pressed') === 'true') return; show(WHOLE, t.dataset.part); for (const k of ['enchants', 'consumables']) fade(`#${k} .scroll`); $(`#raids [data-part="${t.dataset.part}"]`)?.focus({ preventScroll: true }); }
   else if (t.dataset.gear) { GEAR = R = RAIDS[t.dataset.gear]; drawEnchants(); fade('#enchants .scroll'); }
   else if (t.id === 'unused') { unused = !unused; drawConsumables(); fade('#consumables .scroll'); const b = $('#unused'); b.focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) b.classList.add(unused ? 'go-on' : 'go-off'); }
   else if (t.id === 'add' || t.dataset.add) openAdd();
-  else if (t.id === 'save') saveFile(t);
   else if (t.id === 't-enchants' || t.id === 't-consumables') { history.replaceState(null, '', '#' + t.id.slice(2)); tab(); }
   else if (t.id === 'copy') { try { await navigator.clipboard.writeText(bookmark); $('#msg').textContent = 'Bookmark address copied.'; } catch { $('#msg').textContent = 'The browser blocked copying.'; } }
 });
 // ---------- on your own computer: open logs by link or name ----------
-const LOCAL = !!window.LOCAL && !SAVED, FIELD = LOCAL || !!WEB, quest = (t, h) => open($('#pop'), win(`<div><h2>${t}</h2></div>`, '', `<div class="db quest">${h}</div>`));
+const LOCAL = !!window.LOCAL, FIELD = LOCAL || !!WEB, quest = (t, h) => open($('#pop'), win(`<div><h2>${t}</h2></div>`, '', `<div class="db quest">${h}</div>`));
 // What bot.js uses from here
 const listing = r => { const b = r.fights.filter(isBoss); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name) }; };
-const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB, saved: !!SAVED, music: !SAVED, // a saved file has no sound file with it
+const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB,
   tri: TRI, quest,
   // Draws the example raid into `to`, with the same code as a real one
   example: to => { const was = [R, RAIDS, onlyWarn]; try { R = EXAMPLE; RAIDS = [R]; onlyWarn = true; drawEnchants(to); } finally { [R, RAIDS, onlyWarn] = was; } },
@@ -505,7 +493,7 @@ async function find(text) {
   catch (e) { e.message === 'nobody' ? quest('Guild not found', '<p>WarcraftLogs has no guild for that link. Check the link, or paste one of its logs.</p>') : trouble(e, text); }
 }
 function trouble(e, again) { if (e.message === 'key' || /accept the client/.test(e.message)) { next = again; openKey(e.message === 'key' ? e.why : e.message); } else quest('That did not work', `<p>${E(e.message)}</p>`); }
-// Guilds by name while typing, on your own computer only. A link waits for the button or Enter.
+// Guilds by name while typing. A link waits for the button or Enter.
 const MIN = 3; let asking = 0, timer = 0, at = -1;
 const letters = t => t.replace(/[^\p{L}\p{N}]/gu, '').length, isLink = t => /^https?:|warcraftlogs\.com|\//i.test(t);
 addEventListener('pageshow', e => { if (e.persisted && $('#signin')) $('#signin').disabled = false; }); // back from WarcraftLogs without signing in
@@ -527,10 +515,9 @@ function mark(i) {
 function live() {
   const text = $('#q').value.trim(), my = ++asking; clearTimeout(timer);
   if (letters(text) < MIN || isLink(text)) return hideHits();
-  if (WEB) return showHits('<p>Paste a log or guild link from WarcraftLogs.</p>');
   const slow = setTimeout(() => my === asking && !$('#hits').matches(':popover-open') && showHits('<p>Searching…</p>'), 500);
   timer = setTimeout(async () => {
-    let l; try { l = await ask('api/find?' + new URLSearchParams({ text })); } catch (e) { if (my === asking) { hideHits(); trouble(e, text); } return; } finally { clearTimeout(slow); }
+    let l; try { l = await ask('api/find?' + new URLSearchParams({ text })); } catch (e) { if (my === asking) { if (WEB) showHits('<p>Guild search does not work right now. Paste a link instead.</p>'); else { hideHits(); trouble(e, text); } } return; } finally { clearTimeout(slow); }
     if (my !== asking || document.activeElement !== $('#q')) return;
     showHits(l.guilds.length ? `<div role="listbox" aria-label="Guilds"><section role="group" aria-label="Guilds"><h3>Guilds</h3>${l.guilds.map((x, n) => `<button type="button" role="option" tabindex="-1" id="hit${n}" data-guild="${+x.id}">${tilePic('inv_shirt_guildtabard_01')}<b>${E(x.name)}</b><span>${E(x.region + ' - ' + x.server)}</span></button>`).join('')}</section></div>` : '<p>No guild with that name.</p>');
   }, 140);
@@ -539,7 +526,7 @@ function choose(b) { hideHits(); find('https://forever.warcraftlogs.com/guild/id
 if (FIELD) {
   const q = $('#q'), h = $('#hits');
   $('#pop').addEventListener('close', goBtn);
-  q.addEventListener('input', () => { const t = q.value; goBtn(); isLog(t.trim()) ? hideHits() : live(); });
+  q.addEventListener('input', () => { const t = q.value; goBtn(); if (t.trim() && !isLink(t)) WEB?.warm(); isLog(t.trim()) ? hideHits() : live(); });
   q.addEventListener('keydown', e => { const open = h.matches(':popover-open'); if (open && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); mark(at + (e.key === 'ArrowDown' ? 1 : -1)); } else if (open && e.key === 'Escape') { e.preventDefault(); hideHits(); } });
   q.addEventListener('focus', live); q.addEventListener('blur', hideHits);
   h.addEventListener('pointerdown', e => e.preventDefault()); h.addEventListener('mousedown', e => e.preventDefault());
@@ -557,7 +544,7 @@ function guildWin(name, logs, link) {
   const box = $('#pop .logs'), all = $('#all'), day1 = $('#since');
   const draw = () => {
     const from = +new Date(since + 'T00:00'), hit = raids.filter(r => r.date >= from), todo = hit.filter(r => !r.codes.some(got));
-    box.innerHTML = hit.map(r => { const c = r.codes.find(got); return `<div><button type="button" class="one" data-code="${E(c || r.code)}">${tilePic(r.pic)}<b>${day(r.date)}</b><span>${E(r.zone)}</span><em>${c ? 'Imported' : ''}</em></button></div>`; }).join('') || `<p>${raids.length ? 'No raids since then.' : 'This guild has no raids on WarcraftLogs yet.'}</p>`;
+    box.innerHTML = hit.map(r => { const c = r.codes.find(got); return `<div><button type="button" class="one" data-code="${E(c || r.code)}">${tilePic(r.pic)}<b>${day(r.date)}</b><span>${E(c ? zoneName(list.find(x => x.code === c) || r) : r.zone)}</span><em>${c ? 'Imported' : ''}</em></button></div>`; }).join('') || `<p>${raids.length ? 'No raids since then.' : 'This guild has no raids on WarcraftLogs yet.'}</p>`;
     all.hidden = !hit.length; all.disabled = !todo.length; all.textContent = !todo.length ? 'All imported' : todo.length === 1 ? 'Import 1 raid' : `Import ${todo.length === hit.length ? 'all ' : ''}${todo.length} raids`; all.onclick = () => readAll(name, todo, link);
     for (const x of box.querySelectorAll('.one')) x.onclick = () => readOne(x.dataset.code);
   };
@@ -624,7 +611,7 @@ function addRaid(text) {
   try { keep(r); } catch { try { keep({ ...r, icons: undefined }); } catch {} } // full storage: keep it without pictures
   addIcons(r); show(r); picker(); $('#raid').value = r.code; for (const d of document.querySelectorAll('dialog')) shut(d); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
 }
-if (!SAVED) document.addEventListener('paste', e => { const t = e.clipboardData?.getData('text'); if (!t || e.target.closest?.('input')) return; e.preventDefault(); if (FIELD && (WEB || t.length < 5000)) { shut($('#pop')); BOT.home?.(); const q = $('#q'); q.value = t.trim().slice(0, 300); q.focus(); q.dispatchEvent(new Event('input', { bubbles: true })); } else addRaid(t); });
+document.addEventListener('paste', e => { const t = e.clipboardData?.getData('text'); if (!t || e.target.closest?.('input')) return; e.preventDefault(); if (FIELD && (WEB || t.length < 5000)) { shut($('#pop')); BOT.home?.(); const q = $('#q'); q.value = t.trim().slice(0, 300); q.focus(); q.dispatchEvent(new Event('input', { bubbles: true })); } else addRaid(t); });
 document.addEventListener('click', e => { if (e.target.closest('#bm')) { e.preventDefault(); $('#msg').textContent = 'Drag it to the bookmarks bar, then click it there on a log.'; } });
 // One tooltip for the roster and the consumables. A mouse shows it on hover, a finger by tapping a consumable.
 function hideTip() { if (!tipOn) return; $('#tip').classList.remove('on'); tipOn = null; }
@@ -669,7 +656,7 @@ function fade(s) { $(s).animate?.([{ opacity: .35 }, { opacity: 1 }], { duration
 function tab() { const c = location.hash === '#consumables'; R = c ? MIX : GEAR; for (const [k, on] of [['enchants', !c], ['consumables', c]]) { $('#' + k).hidden = !on; $('#t-' + k).setAttribute('aria-selected', on); } $('#port').innerHTML = mini(c ? 'consumables' : 'enchants'); hideTip(); }
 addEventListener('hashchange', tab); $('#raid').addEventListener('change', async e => { if (!e.target.value) return; await load(e.target.value); picker(); WEB?.at(e.target.value); });
 // The bookmark holds the whole import script, without its comment lines.
-let bookmark = ''; if (!SAVED && !WEB) fetch('import/collect.js').then(r => r.text()).then(t => bookmark = 'javascript:' + encodeURIComponent('void ' + t.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n'))).catch(() => {});
+let bookmark = ''; if (!WEB) fetch('import/collect.js').then(r => r.text()).then(t => bookmark = 'javascript:' + encodeURIComponent('void ' + t.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n'))).catch(() => {});
 for (const k of ['enchants', 'consumables']) $('#t-' + k).insertAdjacentHTML('afterbegin', mini(k));
 tab();
 function blank() {
@@ -678,8 +665,7 @@ function blank() {
 }
 if (WEB) { $('#find').hidden = false; $('#add').hidden = true; }
 else if (LOCAL) { $('#find').hidden = false; $('#add').hidden = true; ask('api/state').then(s => s.key || openKey()).catch(() => {}); } else $('#find').remove();
-if (SAVED) { $('#add').remove(); const l = [].concat(SAVED); if (l.length && l.every(valid)) { l.forEach(addIcons); show(l); } else $('#sub').textContent = 'This file is damaged.'; }
-else if (WEB) WEB.back.then(async b => {
+if (WEB) WEB.back.then(async b => {
   list = await ask('raids/index.json'); const go = b.next || (WEB.log() && 'reports/' + WEB.log()); picker(); const kept = b.next || b.left; if (kept) $('#q').value = /^reports\//.test(kept) ? 'https://forever.warcraftlogs.com/' + kept : kept; goBtn(); if (b.error) { next = b.next || ''; openKey(b.error); } else if (go) { if (document.readyState !== 'complete') await new Promise(ok => addEventListener('load', ok, { once: true })); dispatchEvent(new Event('opening')); return find(go); }
   list.length ? await load(list[0].code) : blank(); picker(); if (!WEB.client() && !WEB.server) openKey();
 });

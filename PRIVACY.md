@@ -10,7 +10,7 @@ Slack Checker has no accounts, no advertising and no tracking. A small server re
 **Kept in your browser only**
 - Only if you sign in, for example for a private log: the key WarcraftLogs gives. Logs are then read by your browser itself, not by the server. The key can read logs, private ones you have access to included. The page forgets it after 30 days, and "Sign out" deletes it at once.
 - The names of all guilds, for the search. What you type there stays in your browser.
-- The raids you open: character names, gear and what was used. You can delete one by right-clicking it under "Previous imports", or all of them by clearing this site's data.
+- The raids you open: character names, gear and what was used. You can delete one by right-clicking it under "Your other imports", or all of them by clearing this site's data.
 
 **Who else is contacted**
 - Cloudflare, which runs the server.

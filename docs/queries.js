@@ -10,10 +10,12 @@ export const Q = {
   uses: events(', $filter: String', 'dataType: All, filterExpression: $filter'),
   details: 'query($code: String, $fightIDs: [Int]) { reportData { report(code: $code) { playerDetails(fightIDs: $fightIDs, includeCombatantInfo: true) } } }',
   owner: 'query($code: String) { reportData { report(code: $code) { owner { name } } } }',
+  // Who uploaded a log and for which guild. `owner` is the same without the guild, for when that fails.
+  origin: 'query($code: String) { reportData { report(code: $code) { owner { name } guild { name faction { name } } } } }',
   ranked: 'query($code: String) { reportData { report(code: $code) { rankedCharacters { id name } } } }',
   guild: 'query($id: Int, $page: Int) { guildData { guild(id: $id) { name } } reportData { reports(guildID: $id, limit: 100, page: $page) { has_more_pages data { code title startTime endTime zone { name } } } } }',
   servers: `{ worldData { ${FOREVER.map(n => `r${n}: region(id: ${n}) { slug servers(limit: 10) { data { id name guilds(limit: 100) { last_page } } } }`).join(' ')} } }`,
   points: '{ rateLimitData { limitPerHour pointsSpentThisHour } }',
 };
-// Up to 8 pages of the guilds of one server
-export const guildPages = (server, from, n) => `{ guildData { ${Array.from({ length: n }, (_, i) => `p${i}: guilds(serverID: ${server}, limit: 100, page: ${from + i}) { data { id name } }`).join(' ')} } }`;
+// Up to 8 pages of the guilds of one server. `old` is the question without factions, which a page that was open before still asks.
+export const guildPages = (server, from, n, old) => `{ guildData { ${Array.from({ length: n }, (_, i) => `p${i}: guilds(serverID: ${server}, limit: 100, page: ${from + i}) { data { id name${old ? '' : ' faction { name }'} } }`).join(' ')} } }`;

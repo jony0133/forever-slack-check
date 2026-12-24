@@ -119,13 +119,13 @@ function drawEnchants(to = $('#enchants')) {
     const hit = all.filter(o => o.j.st === 'bad').sort((a, b) => RANK[LOOK(a)] - RANK[LOOK(b)] || b.n - a.n).filter((o, k, a) => a.findIndex(x => x.item === o.item) === k);
     const total = Object.keys(r.p.pull).length, 
       // The hover lists only items with a warning. A slot without one shows just the item worn most, so BIS swaps stay out of it.
-      bad = all.filter(o => o.j.st === 'bad'), tip = E(bad.length ? slotTip(bad, i, total, specs(r.p).length > 1) : slotTip(all.slice(0, 1), i, all[0].n, false)), one = (o, l, k) => pic(icon(itemOf(o.item)[3]), l, Q(itemOf(o.item)), k && k < total ? `<span class="ct">${k}/${total}</span>` : '');
+      bad = all.filter(o => o.j.st === 'bad'), tip = E(bad.length ? slotTip(bad, i, total, specs(r.p).length > 1) : slotTip(all.slice(0, 1), i, all[0].n, false)), one = (o, l, k) => pic(icon(itemOf(o.item)[3]), l, Q(itemOf(o.item)), k && k < total ? `<span class="ct">${k}/${total}</span>` : '', tip);
     // Only items with a warning are shown, side by side if there are several. A slot with nothing wrong is a dot.
     const each = hit;
     if (each.length > 1 && !dot) return `<span class="sl many"><span class="im">${each.map(o => { const same = all.filter(x => x.item === o.item), warn = hit.includes(o), n = same.filter(x => !warn || x.j.st === 'bad').reduce((t, x) => t + x.n, 0);
       return pic(icon(itemOf(o.item)[3]), warn ? LOOK(o) : 'fine', Q(itemOf(o.item)), `<span class="ct">${n}<s>/${total}</s></span>`, E(slotTip(warn ? same.filter(x => x.j.st === 'bad') : same, i, total, specs(r.p).length > 1))); }).join('')}</span><span class="lb">${SLOT[i]}</span>${hit.length ? `<span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span>` : ''}</span>`;
-    if (!hit.length) return `<span class="sl" data-tip="${tip}"><span class="dot${all[0].ench ? " ok" : ""}"></span></span>`;
-    return `<span class="sl" data-tip="${tip}"><span class="im">${hit.slice(0, 1).map(o => one(o, LOOK(o), all.filter(x => x.item === o.item && x.j.st === 'bad').reduce((s, x) => s + x.n, 0))).join('')}</span><span class="lb">${SLOT[i]}</span><span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span></span>`;
+    if (!hit.length) return `<span class="sl"><span class="dot${all[0].ench ? " ok" : ""}" data-tip="${tip}"></span></span>`;
+    return `<span class="sl"><span class="im">${hit.slice(0, 1).map(o => one(o, LOOK(o), all.filter(x => x.item === o.item && x.j.st === 'bad').reduce((s, x) => s + x.n, 0))).join('')}</span><span class="lb">${SLOT[i]}</span><span class="sr">${SLOT[i]}: ${hit[0].ench ? 'not the best enchant' : 'no enchant'}. </span></span>`;
   };
   // A column is as wide as its fullest slot needs.
   const wide = cols.map(i => Math.max(1, ...rows.map(r => i === 17 && r.p.cls !== 'Hunter' ? 1 : new Set(r.w[i].filter(o => o.j.st === 'bad').map(o => o.item)).size)));
@@ -276,7 +276,7 @@ function drawConsumables() {
       // Every elixir is shown, each in its fixed spot. One the log never lists at a pull is only seen when it starts or ends in a fight, so it gets no number.
       const at = elixirSpots(), row = Array(Math.max(...at.values()) + 1).fill(null); for (const id of Object.keys(c)) row[at.get(id)] = id;
       const spots = row, top = spots.filter(Boolean); // an empty spot is a dot
-      const img = id => RULES.elixirs[id] ? uiPic(RULES.elixirs[id]) : art(b[0]);
+      const img = id => RULES.elixirs[id] ? uiPic(RULES.elixirs[id]) : ICONS[R.ab[id]?.[1]] ? icon(R.ab[id][1]) : art(b[0]);
       return `<span class="cell duo row">${top.length ? '' : '<span class="sr">not seen</span>'}${spots.map(id => id ? pic(img(id), '', '', noCount(id) && c[id] < of ? '' : upOn(c[id], of), tipOf(buffName(id), p, [noCount(id) && c[id] < of ? 'Used, but the log can’t show on how many pulls' : `${c[id]} of ${of} boss pulls`])) : '<span class="ib gap"></span>').join('')}</span>`;
     }
     const ct = upOn(n, of), ap = b[0] === 'Attack power' && RULES.ap.find(a => c[a[0]] || (a[0] === 17038 && l.some(([id]) => /Firewater$/.test(buffName(id)))));
@@ -332,7 +332,7 @@ function lightColumns(th) {
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') lightColumns(e.target.closest?.('.bag thead th:not(.corner)') || null); });
 document.documentElement.addEventListener('pointerleave', () => lightColumns(null));
 const uiPic = x => `<img src="${UI_ICONS[x[1]] || ''}" alt="${E(x[0])}">`, flaskPic = id => uiPic(RULES.flasks[id]);
-const abIcon = (id, k) => RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : RULES.elixirs[id] ? uiPic(RULES.elixirs[id]).replace('<img ', '<img class="mi" ') : /^inv_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
+const abIcon = (id, k) => RULES.useIcons[id] ? uiPic([useName(id), RULES.useIcons[id]]).replace('<img ', '<img class="mi" ') : RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : RULES.elixirs[id] ? uiPic(RULES.elixirs[id]).replace('<img ', '<img class="mi" ') : /^(inv|trade_alchemy)_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
 function openUses(p) {
   const by = new Map(), bosses = new Set(R.fights.filter(isBoss).map(f => f[0])); // trash is left out
   for (const u of p.uses) { if (!bosses.has(u[1]) || !rowOf(u[0])) continue; if (!by.has(u[1])) by.set(u[1], []); by.get(u[1]).push(u); }
@@ -414,12 +414,33 @@ function show(r, zone) {
     const all = zones(r), own = r.zone.replace(/^The /, ''), l = all.map(z => (RULES.bossList[z.zone] || []).map(([i, n, p]) => { const x = m.get(i); m.delete(i); return [n, !!x?.[1], 'boss-' + (p || i), !!x]; }));
     (l[all.findIndex(z => z.zone === own)] || l[0]).push(...m.values()); for (const x of l.slice(1)) if (x[0]) x[0][4] = true; // where the next raid starts
     return { zones: all.map(z => z.zone), parts, date: r.date, n: r.players.length, bosses: l.flat(), pulls: b.length };
-  }); BOT.raids.all = MIX.players.length; dispatchEvent(new Event('raids'));
+  }); BOT.raids.all = MIX.players.length; dispatchEvent(new Event('raids')); step();
 }
-async function load(code) {
-  if (WEB) { try { const r = await WEB.ask(`raids/${code}.json`); addIcons({ icons: await WEB.ask(`raids/${code}.icons.json`).catch(() => ({})) }); show(r); } catch (e) { $('#sub').textContent = e.message; } return; }
+// Every view is a step in the browser's history, so back and forward work: the start page, or a log with its raid and tab.
+// Call it after a change. A view that is already the current step adds nothing.
+function step(to, only) {
+  if (!BOT.home) return; const start = document.body.classList.contains('start') || !RAIDS.length, x = BOT.raids?.[0], s = history.state;
+  const v = start ? { code: '' } : { code: RAIDS[0].code, zone: x?.parts.length > 1 ? x.zones[0] : '', tab: to || (location.hash === '#consumables' ? 'consumables' : 'enchants') };
+  const same = only || s && s.code === v.code && (start || (!s.zone || s.zone === v.zone) && s.tab === v.tab);
+  try { history[same ? 'replaceState' : 'pushState'](v, '', location.pathname + (WEB && v.code ? '?log=' + v.code : '') + (v.tab === 'consumables' ? '#consumables' : '')); } catch {} // a page inside another page may not be allowed to
+}
+// The step the page starts on: the log in its link, or the start page
+const begin = (code = '') => { try { history.replaceState({ code, tab: location.hash === '#consumables' ? 'consumables' : 'enchants' }, '', location.href); } catch {} };
+addEventListener('popstate', async e => {
+  const s = e.state; trip++; stop?.abort(); for (const d of document.querySelectorAll('dialog[open]')) shut(d);
+  if (!s) { tab(); return step('', true); }
+  if (!s.code) return BOT.home();
+  const start = document.body.classList.contains('start');
+  if (WHOLE?.code === s.code) { if (!start && (!s.zone || BOT.raids[0].zones[0] === s.zone)) { tab(); return fade('#' + s.tab); } dispatchEvent(new Event('opening')); show(WHOLE, s.zone); }
+  else if (list.some(l => l.code === s.code) || !WEB && mine()[s.code]) { await load(s.code, s.zone, true); picker(); }
+  else { BOT.home(); step('', true); } // it was deleted since
+});
+let trip = 0;
+async function load(code, zone, opening) {
+  const my = ++trip, put = r => { if (my !== trip) return; if (opening) dispatchEvent(new Event('opening')); show(r, zone); }; // a newer step wins
+  if (WEB) { try { const r = await WEB.ask(`raids/${code}.json`); addIcons({ icons: await WEB.ask(`raids/${code}.icons.json`).catch(() => ({})) }); put(r); } catch (e) { $('#sub').textContent = e.message; } return; }
   const l = mine()[code], pics = list.some(x => x.code === code) ? fetch(`raids/${code}.icons.json`).then(r => r.json()).catch(() => ({})) : null;
-  try { const r = list.some(x => x.code === code) ? await (await fetch(`raids/${code}.json`)).json() : l; if (!valid(r)) throw 0; if (pics) ICONS = { ...ICONS, ...await pics }; addIcons(r); show(r); }
+  try { const r = list.some(x => x.code === code) ? await (await fetch(`raids/${code}.json`)).json() : l; if (!valid(r)) throw 0; if (pics) ICONS = { ...ICONS, ...await pics }; addIcons(r); put(r); }
   catch { $('#sub').textContent = 'This raid could not be loaded. Reload the page to try again.'; }
 }
 function addIcons(r) { ICONS = { ...ICONS, ...(r.icons || {}) }; }
@@ -443,14 +464,14 @@ document.addEventListener('click', async e => {
   else if (t.dataset.gear) { GEAR = R = RAIDS[t.dataset.gear]; drawEnchants(); fade('#enchants .scroll'); }
   else if (t.id === 'unused') { unused = !unused; drawConsumables(); fade('#consumables .scroll'); const b = $('#unused'); b.focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) b.classList.add(unused ? 'go-on' : 'go-off'); }
   else if (t.id === 'add' || t.dataset.add) openAdd();
-  else if (t.id === 't-enchants' || t.id === 't-consumables') { history.replaceState(null, '', '#' + t.id.slice(2)); tab(); }
+  else if (t.id === 't-enchants' || t.id === 't-consumables') { step(t.id.slice(2)); tab(); }
   else if (t.id === 'copy') { try { await navigator.clipboard.writeText(bookmark); $('#msg').textContent = 'Bookmark address copied.'; } catch { $('#msg').textContent = 'The browser blocked copying.'; } }
 });
 // ---------- on your own computer: open logs by link or name ----------
 const LOCAL = !!window.LOCAL, FIELD = LOCAL || !!WEB, quest = (t, h) => open($('#pop'), win(`<div><h2>${t}</h2></div>`, '', `<div class="db quest">${h}</div>`));
 // What bot.js uses from here
 const listing = r => { const b = r.fights.filter(isBoss); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name) }; };
-const BOT = window.BOT = { local: LOCAL, field: FIELD, web: WEB,
+const BOT = window.BOT = { step, local: LOCAL, field: FIELD, web: WEB,
   tri: TRI, quest,
   // Draws the example raid into `to`, with the same code as a real one
   example: to => { const was = [R, RAIDS, onlyWarn]; try { R = EXAMPLE; RAIDS = [R]; onlyWarn = true; drawEnchants(to); } finally { [R, RAIDS, onlyWarn] = was; } },
@@ -519,7 +540,7 @@ function live() {
   timer = setTimeout(async () => {
     let l; try { l = await ask('api/find?' + new URLSearchParams({ text })); } catch (e) { if (my === asking) { if (WEB) showHits('<p>Guild search does not work right now. Paste a link instead.</p>'); else { hideHits(); trouble(e, text); } } return; } finally { clearTimeout(slow); }
     if (my !== asking || document.activeElement !== $('#q')) return;
-    showHits(l.guilds.length ? `<div role="listbox" aria-label="Guilds"><section role="group" aria-label="Guilds"><h3>Guilds</h3>${l.guilds.map((x, n) => `<button type="button" role="option" tabindex="-1" id="hit${n}" data-guild="${+x.id}">${tilePic('inv_shirt_guildtabard_01')}<b>${E(x.name)}</b><span>${E(x.region + ' - ' + x.server)}</span></button>`).join('')}</section></div>` : '<p>No guild with that name.</p>');
+    showHits(l.guilds.length ? `<div role="listbox" aria-label="Guilds"><section role="group" aria-label="Guilds"><h3>Guilds</h3>${l.guilds.map((x, n) => `<button type="button" role="option" tabindex="-1" id="hit${n}" data-guild="${+x.id}">${tilePic('inv_shirt_guildtabard_01')}<b${{ A: ' class="ally"', H: ' class="horde"' }[x.faction] || ''}>${E(x.name)}</b><span>${E(x.region + ' - ' + x.server)}</span></button>`).join('')}</section></div>` : '<p>No guild with that name.</p>');
   }, 140);
 }
 function choose(b) { hideHits(); find('https://forever.warcraftlogs.com/guild/id/' + b.dataset.guild); }
@@ -564,14 +585,14 @@ async function readAll(name, raids, link) {
     catch (e) {
       if (my.signal.aborted) break;
       if (e.message === 'key' || /accept the client/.test(e.message)) { list = await ask('raids/index.json').catch(() => list); BOT.count?.(); return trouble(e, link); }
-      if (e.message === 'full') { end = 'This browser has no room for more raids. Delete some under Previous imports, then import the rest.'; break; }
+      if (e.message === 'full') { end = 'This browser has no room for more raids. Delete some under Your other imports, then import the rest.'; break; }
       if (/hourly limit|not answering|not running/.test(e.message)) { end = e.message; break; }
       bad.push([r, e.message]);
     }
   }
   list = await ask('raids/index.json').catch(() => list); BOT.count?.(); if (my.signal.aborted) return;
   if (!bad.length && !end) return BOT.past();
-  quest(`${done} of ${n} ${n === 1 ? 'raid' : 'raids'} imported`, `${end ? `<p>${E(end)}</p>` : ''}${bad.length ? `<ul>${bad.map(([r, m]) => `<li>${E(r.zone)}, ${day(r.date)}: ${E(m)}</li>`).join('')}</ul>` : ''}${list.length ? '<button type="button" class="btn go" id="seen">Previous imports</button>' : ''}`);
+  quest(`${done} of ${n} ${n === 1 ? 'raid' : 'raids'} imported`, `${end ? `<p>${E(end)}</p>` : ''}${bad.length ? `<ul>${bad.map(([r, m]) => `<li>${E(r.zone)}, ${day(r.date)}: ${E(m)}</li>`).join('')}</ul>` : ''}${list.length ? '<button type="button" class="btn go" id="seen">Your other imports</button>' : ''}`);
   if ($('#seen')) $('#seen').onclick = () => BOT.past();
 }
 // Reads a log and keeps it. `on` hears how far it is.
@@ -593,7 +614,7 @@ async function readOne(code) {
     if (!have) { await fetchLog(code, my.signal, j => { if (j.wait) say('WarcraftLogs asked for a short break. It goes on by itself.'); if (j.part != null) { bar(j.part); say(`${Math.round(j.part * 100)}% read`); } }).catch(e => { if (!old?.old || my.signal.aborted) throw e; }); if (my.signal.aborted) return; list = await ask('raids/index.json'); }
     const [raid, icons] = await Promise.all([ask(`raids/${code}.json`), ask(`raids/${code}.icons.json`).catch(() => ({}))]);
     if (!valid(raid)) throw Error('This log has no raid the checker can read.');
-    addIcons({ icons }); show(raid); picker(); WEB?.at(code); $('#q').value = ''; goBtn(); shut($('#pop')); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
+    addIcons({ icons }); show(raid); picker(); $('#q').value = ''; goBtn(); shut($('#pop')); fade('#' + (location.hash === '#consumables' ? 'consumables' : 'enchants'));
   } catch (e) { if (!my.signal.aborted) trouble(e, 'reports/' + code); }
 }
 $('#pop').addEventListener('close', () => { stop?.abort(); });
@@ -654,7 +675,7 @@ document.addEventListener('scroll', e => {
 }
 function fade(s) { $(s).animate?.([{ opacity: .35 }, { opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 260, easing: 'ease-out' }); }
 function tab() { const c = location.hash === '#consumables'; R = c ? MIX : GEAR; for (const [k, on] of [['enchants', !c], ['consumables', c]]) { $('#' + k).hidden = !on; $('#t-' + k).setAttribute('aria-selected', on); } $('#port').innerHTML = mini(c ? 'consumables' : 'enchants'); hideTip(); }
-addEventListener('hashchange', tab); $('#raid').addEventListener('change', async e => { if (!e.target.value) return; await load(e.target.value); picker(); WEB?.at(e.target.value); });
+addEventListener('hashchange', tab); $('#raid').addEventListener('change', async e => { if (!e.target.value) return; await load(e.target.value); picker(); });
 // The bookmark holds the whole import script, without its comment lines.
 let bookmark = ''; if (!WEB) fetch('import/collect.js').then(r => r.text()).then(t => bookmark = 'javascript:' + encodeURIComponent('void ' + t.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n'))).catch(() => {});
 for (const k of ['enchants', 'consumables']) $('#t-' + k).insertAdjacentHTML('afterbegin', mini(k));
@@ -666,8 +687,8 @@ function blank() {
 if (WEB) { $('#find').hidden = false; $('#add').hidden = true; }
 else if (LOCAL) { $('#find').hidden = false; $('#add').hidden = true; ask('api/state').then(s => s.key || openKey()).catch(() => {}); } else $('#find').remove();
 if (WEB) WEB.back.then(async b => {
-  list = await ask('raids/index.json'); const go = b.next || (WEB.log() && 'reports/' + WEB.log()); picker(); const kept = b.next || b.left; if (kept) $('#q').value = /^reports\//.test(kept) ? 'https://forever.warcraftlogs.com/' + kept : kept; goBtn(); if (b.error) { next = b.next || ''; openKey(b.error); } else if (go) { if (document.readyState !== 'complete') await new Promise(ok => addEventListener('load', ok, { once: true })); dispatchEvent(new Event('opening')); return find(go); }
+  begin(b.next ? '' : WEB.log()); list = await ask('raids/index.json'); const go = b.next || (WEB.log() && 'reports/' + WEB.log()); picker(); const kept = b.next || b.left; if (kept) $('#q').value = /^reports\//.test(kept) ? 'https://forever.warcraftlogs.com/' + kept : kept; goBtn(); if (b.error) { next = b.next || ''; openKey(b.error); } else if (go) { if (document.readyState !== 'complete') await new Promise(ok => addEventListener('load', ok, { once: true })); dispatchEvent(new Event('opening')); return find(go); }
   list.length ? await load(list[0].code) : blank(); picker(); if (!WEB.client() && !WEB.server) openKey();
 });
-else fetch('raids/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(l => { list = l.filter(x => !gone().includes(x.code)); const all = picker(); if (all.length) load(all[0].code); else blank(); });
+else begin(), fetch('raids/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(l => { list = l.filter(x => !gone().includes(x.code)); const all = picker(); if (all.length) load(all[0].code); else blank(); });
 }

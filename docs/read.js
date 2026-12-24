@@ -13,7 +13,7 @@ export function answer(j) {
 }
 
 // The pictures a log needs, by name. A download that fails is tried again, so no item is left with an empty box.
-export const iconNames = r => [...new Set([...Object.values(r.items).map(i => i[3]), ...Object.values(r.ab).map(a => a[1]).filter(n => /^inv_/.test(n))])].filter(n => /^[\w-]+$/.test(n));
+export const iconNames = r => [...new Set([...Object.values(r.items).map(i => i[3]), ...Object.values(r.ab).map(a => a[1]).filter(n => /^(inv|trade_alchemy)_/.test(n))])].filter(n => /^[\w-]+$/.test(n));
 export async function pictures(names, wait = 15000) {
   const out = {}, list = [...names];
   await Promise.all(Array.from({ length: AS.headers ? 6 : 24 }, async () => { for (let n; (n = list.pop());) for (let t = 0; t < 3 && !out[n]; t++) {
@@ -39,13 +39,17 @@ async function findGuild(ask, [region, server, name]) {
     const g = Object.values(d).flatMap(x => x?.data || []).find(g => g.name?.toLowerCase() === name || slug(g.name || '') === name); if (g) return g.id;
   }
 }
-// Every guild on the Forever servers, as [id, name, server, region]. Unlike people, these can be listed in full.
+const side = f => ({ Alliance: 'A', Horde: 'H' }[f?.name] || '');
+// What an answer says about where a log came from: its uploader, and its guild as [name, faction] or 0
+export const originOf = r => ({ by: r?.owner?.name || '', ...(r && 'guild' in r ? { guild: r.guild?.name ? [r.guild.name, side(r.guild.faction)] : 0 } : {}) });
+export const origin = (ask, code) => ask(Q.origin, { code }).catch(() => ask(Q.owner, { code })).then(x => originOf(x.reportData.report));
+// Every guild on the Forever servers, as [id, name, server, region, faction], the faction as A, H or nothing. Unlike people, these can be listed in full.
 export async function allGuilds(ask) {
   const r = await ask(Q.servers), jobs = [], out = new Map();
   for (const g of Object.values(r.worldData)) for (const s of g?.servers?.data || []) for (let p = 1, last = s.guilds?.last_page || 0; p <= last; p += 8) jobs.push([+s.id, p, Math.min(8, last - p + 1), s.name, g.slug]);
   await Promise.all(Array.from({ length: 6 }, async () => { for (let j; (j = jobs.shift());) {
-    const d = (await ask(guildPages(j[0], j[1], j[2]))).guildData;
-    for (const g of Object.values(d).flatMap(x => x?.data || [])) if (g.name && !/^deleted?$/i.test(g.name)) out.set(g.id, [g.id, g.name, j[3], j[4]]);
+    const d = (await ask(guildPages(j[0], j[1], j[2])).catch(() => ask(guildPages(j[0], j[1], j[2], true)))).guildData; // names without a color are better than no names
+    for (const g of Object.values(d).flatMap(x => x?.data || [])) if (g.name && !/^deleted?$/i.test(g.name)) out.set(g.id, [g.id, g.name, j[3], j[4], side(g.faction)]);
   } }));
   return [...out.values()];
 }
@@ -54,7 +58,7 @@ const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, 
 export function findGuilds(all, text) {
   const t = plain(text.slice(0, 60)), tight = t.replace(/ /g, ''); if (!t) return [];
   const rank = n => n === t ? 0 : n.startsWith(t) ? 1 : n.split(' ').some(w => w.startsWith(t)) ? 2 : n.includes(t) || n.replace(/ /g, '').includes(tight) ? 3 : 9;
-  return all.map(g => [rank(plain(g[1])), g]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1], 'en')).slice(0, 12).map(([, g]) => ({ id: g[0], name: g[1], server: g[2], region: g[3] }));
+  return all.map(g => [rank(plain(g[1])), g]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1], 'en')).slice(0, 12).map(([, g]) => ({ id: g[0], name: g[1], server: g[2], region: g[3], faction: g[4] || '' }));
 }
 export async function listLogs(ask, text, guilds = []) {
   const part = text.match(/\/guild\/(?!id\/)([a-z]{2})\/([^/?#]+)\/([^/?#]+)/i)?.slice(1).map(x => { try { return decodeURIComponent(x.replace(/\+/g, ' ')).toLowerCase(); } catch { return x.toLowerCase(); } });

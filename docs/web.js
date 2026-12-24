@@ -71,15 +71,15 @@ async function keep(raid, room) {
   if (room && !put(L, kept)) { delete kept[r.code]; put(L, kept); throw Error('full'); }
   while (!put(L, kept)) { const o = Object.keys(kept).filter(c => c !== r.code).sort((a, b) => kept[a].at - kept[b].at)[0]; if (!o) break; delete kept[o]; }
 }
-const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', old: !r.players[0].quiet && can(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
+const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', guild: r.guild, old: !r.players[0].quiet && can(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
 
 // The names of all guilds, for the search. They are kept in this browser for a day; what is typed is never sent anywhere.
 let guilds = null;
 async function names() {
-  const box = await window.caches?.open('slack-guilds').catch(() => null), had = await box?.match('guilds').then(r => r?.json()).catch(() => null);
+  const box = await window.caches?.open('slack-guilds').catch(() => null), had = await box?.match('guilds2').then(r => r?.json()).catch(() => null);
   if (had && Date.now() - had.at < 864e5) return had.list;
   const list = await (await code).allGuilds(SERVER ? (q, v) => viaServer(q, v, () => {}) : query).catch(e => { if (had) return null; throw e; }); if (!list) return had.list;
-  box?.put('guilds', new Response(JSON.stringify({ at: Date.now(), list }))).catch(() => {}); return list;
+  box?.delete('guilds'); box?.put('guilds2', new Response(JSON.stringify({ at: Date.now(), list }))).catch(() => {}); return list;
 }
 const guildList = () => guilds ||= names().catch(e => { guilds = null; throw e; });
 
@@ -101,9 +101,9 @@ window.WEB = {
   },
   async read(c, signal, say, room) {
     if (!isCode(c)) throw Error('That is not a log.'); if (!can()) throw out;
-    const q = (t, v, w) => query(t, v, w, signal), m = await code, { Q } = await asks;
-    const [raid, by] = await Promise.all([m.readLog(q, c, say, () => signal.aborted), q(Q.owner, { code: c }).then(x => x.reportData.report?.owner?.name || '').catch(() => '')]).catch(e => { throw !room && !token() && /private/.test(e.message) ? signNow('This log is private, or it does not exist. If you can open it on WarcraftLogs, sign in to read it here.') : e; });
-    if (!signal.aborted) await keep({ ...raid, by }, room);
+    const q = (t, v, w) => query(t, v, w, signal), m = await code;
+    const [raid, from] = await Promise.all([m.readLog(q, c, say, () => signal.aborted), m.origin(q, c).catch(() => ({}))]).catch(e => { throw !room && !token() && /private/.test(e.message) ? signNow('This log is private, or it does not exist. If you can open it on WarcraftLogs, sign in to read it here.') : e; });
+    if (!signal.aborted) await keep({ ...raid, ...from }, room);
   },
   // Raids read before their raiders' pages were kept get them when the roster is opened.
   ids: async c => {
@@ -111,9 +111,14 @@ window.WEB = {
     const l = (await query((await asks).Q.ranked, { code: c })).reportData.report?.rankedCharacters || [];
     x.r = (await checked).clean({ ...x.r, ids: Object.fromEntries(l.filter(a => a?.name).map(a => [a.name.toLowerCase(), a.id])) }); put(L, kept); return x.r.ids;
   },
+  // Raids read before guilds were kept get theirs when the list is opened. `done` hears of each one.
+  origins: async done => {
+    await ready; if (!can()) return; const todo = Object.keys(kept).filter(c => kept[c].r.guild === undefined).slice(0, 60), m = await code, { clean } = await checked; let any = false;
+    await Promise.all([0, 1, 2, 3].map(async () => { for (let c; (c = todo.shift());) try { const x = await m.origin(query, c); if (!('guild' in x) || !kept[c]) continue; kept[c].r = clean({ ...kept[c].r, by: x.by || kept[c].r.by, guild: x.guild }); any = true; done(c, kept[c].r); } catch {} }));
+    if (any) put(L, kept);
+  },
   remove: async c => { await ready; delete kept[c]; if (!put(L, kept)) throw Error('The browser did not delete it.'); },
   // The address of an opened raid is a link others can open.
-  at: c => history.replaceState(null, '', location.pathname + (isCode(c) ? '?log=' + c : '') + location.hash),
   log: () => { const c = new URLSearchParams(location.search).get('log'); return isCode(c) ? c : ''; },
 };
 })();

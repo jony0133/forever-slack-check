@@ -161,7 +161,7 @@ window.RULES = {
     10692: ['Cerebral Cortex Compound', 'inv_potion_32'], 10693: ['Gizzard Gum', 'inv_misc_food_30'],
   },
   blastedRow: [10667, 10669, 10668, 10692, 10693], // every item has its own spot, in this order
-  // Elixirs by buff id: [name, icon]. They share one column.
+  // Elixirs by buff id: [name, icon]. They share one column. One that is not here shows the icon from the log.
   elixirs: {
     17538: ['Elixir of the Mongoose', 'inv_potion_32'], 11405: ['Elixir of Greater Strength', 'inv_potion_59'],
     11474: ['Elixir of Shadow Power', 'inv_potion_48'], 26276: ['Elixir of Greater Firepower', 'inv_potion_62'], 7844: ['Elixir of Fire Power', 'inv_potion_55'],
@@ -169,7 +169,11 @@ window.RULES = {
     17539: ['Greater Arcane Elixir', 'inv_potion_109'], 11390: ['Arcane Elixir', 'inv_potion_30'],
     1250926: ["Greater Cleric's Elixir", 'inv_potion_150'], 1250948: ['Greater Mageblood Elixir', 'inv_potion_168'], 1250944: ['Lesser Mageblood Elixir', 'inv_potion_126'],
     1250920: ['Elixir of the Phalanx', 'trade_alchemy_dpotion_a25'], 1250931: ['Elixir of Greater Fortitude', 'inv_potion_45'],
-    3223: ["Troll's Blood Elixir", 'inv_potion_80'], 11371: ['Gift of Arthas', 'inv_potion_28'],
+    1250940: ['Elixir of the Owl', 'inv_potion_164'], 1250986: ['Elixir of the Grizzly', 'inv_potion_160'], 1250981: ['Elixir of the Whale', 'inv_potion_163'],
+    1250972: ['Elixir of Nature Power', 'inv_potion_97'], 1250971: ['Lesser Arcane Elixir', 'inv_potion_107'], 1250925: ["Cleric's Elixir", 'inv_potion_139'],
+    1250928: ['Elixir of Fortitude', 'inv_potion_44'], 3593: ['Elixir of Lesser Fortitude', 'inv_potion_43'], 17537: ['Elixir of Brute Force', 'inv_potion_40'],
+    11334: ['Elixir of Greater Agility', 'inv_potion_94'], 11348: ['Elixir of Greater Defense', 'inv_potion_66'], 11396: ['Elixir of Greater Intellect', 'inv_potion_10'],
+    24361: ["Major Troll's Blood Elixir", 'inv_potion_82'], 3223: ["Troll's Blood Elixir", 'inv_potion_80'], 11371: ['Gift of Arthas', 'inv_potion_28'],
   },
   // Slaying potions: shown side by side in one column. Another one (Elemental Purging) is added only when used.
   slayers: { 11406: ['Potion of Demon Slaying', 'inv_potion_27'], 1252559: ['Potion of Beast Slaying', 'inv_alchemy_80_potion02yellow'] },
@@ -216,7 +220,7 @@ window.RULES = {
     ['Attack power', [17038, 16329, 16323], /Firewater$/],
     // Juju that gives no attack power. The column only shows when someone had one.
     ['Other Juju', [16321, 16322, 16325, 16326, 16327], /^Juju /, { each: 1 }],
-    ['Elixirs', [3223, 7844, 11405, 11371, 11474, 17539, 21920, 26276, 11390, 1310077], /^(?!Nogg).*Elixir/],
+    ['Elixirs', [3223, 7844, 11405, 11371, 11474, 17539, 21920, 26276, 11390, 1310077, 3593, 11334, 11348, 11396, 24361], /^(?!Nogg).*Elixir/],
     ['Stam', [25804, 25722, 25037, 20875], null],
   ],
   // Columns behind "Show misc". Everything else, and only that, is in the normal view.
@@ -228,7 +232,7 @@ window.RULES = {
     8331: ['Ez-Thro Dynamite', 'inv_misc_bomb_06', 'Ez-Thro'], 23000: ['Ez-Thro Dynamite II', 'inv_misc_bomb_03', 'Ez-Thro II'],
     4064: ['Rough Copper Bomb', 'inv_misc_bomb_09', 'Rough Copper'], 4065: ['Large Copper Bomb', 'inv_misc_bomb_01', 'Large Copper'], 4066: ['Small Bronze Bomb', 'inv_misc_bomb_09', 'Small Bronze'], 4067: ['Big Bronze Bomb', 'inv_misc_bomb_05', 'Big Bronze'],
     4069: ['Big Iron Bomb', 'inv_misc_bomb_01', 'Big Iron'], 12421: ['Mithril Frag Bomb', 'inv_misc_bomb_02', 'Mithril Frag'], 12543: ['Hi-Explosive Bomb', 'inv_misc_bomb_07', 'Hi-Explosive'], 12562: ['The Big One', 'inv_misc_bomb_04', 'The Big One'],
-    19784: ['Dark Iron Bomb', 'inv_misc_bomb_05', 'Dark Iron'], 19821: ['Arcane Bomb', 'spell_shadow_mindbomb', 'Arcane Bomb'], 13808: ['M73 Frag Grenade', 'inv_misc_bomb_08', 'M73 Frag'],
+    19784: ['Dark Iron Bomb', 'inv_misc_bomb_05', 'Dark Iron'], 1269282: ['SAF-T Clever Dynamite', 'inv_misc_bomb_06', 'SAF-T'], 19821: ['Arcane Bomb', 'spell_shadow_mindbomb', 'Arcane Bomb'], 13808: ['M73 Frag Grenade', 'inv_misc_bomb_08', 'M73 Frag'],
     16321: ['Juju Escape', 'inv_misc_monsterscales_17', 'Juju Escape'], 16322: ['Juju Flurry', 'inv_misc_monsterscales_17', 'Juju Flurry'], 16325: ['Juju Chill', 'inv_misc_monsterscales_09', 'Juju Chill'],
     16326: ['Juju Ember', 'inv_misc_monsterscales_15', 'Juju Ember'], 16327: ['Juju Guile', 'inv_misc_monsterscales_13', 'Juju Guile'],
   },
@@ -328,7 +332,9 @@ window.RULES = {
   },
   buffNames: { 16323: 'Juju Power', 16329: 'Juju Might', 
     7844: 'Elixir of Fire Power', 11405: 'Elixir of Greater Strength', 11474: 'Elixir of Shadow Power', 1310077: 'Elixir of Holy Power', 10669: 'Ground Scorpok Assay', 10667: 'R.O.I.D.S.', 10668: 'Lung Juice Cocktail', 10692: 'Cerebral Cortex Compound', 10693: 'Gizzard Gum' },
-  useNames: { 17531: 'Major Mana Potion', 17530: 'Superior Mana Potion', 11903: 'Greater Mana Potion', 17534: 'Major Healing Potion', 10058: 'Mana Ruby', 10057: 'Mana Citrine', 17528: 'Mighty Rage Potion', 3169: 'Limited Invulnerability Potion', 11364: 'Magic Resistance Potion', 7254: 'Nature Protection Potion', 18610: 'Heavy Runecloth Bandage' },
+  useNames: { 9512: 'Thistle Tea', 11350: 'Oil of Immolation', 17531: 'Major Mana Potion', 17530: 'Superior Mana Potion', 11903: 'Greater Mana Potion', 17534: 'Major Healing Potion', 10058: 'Mana Ruby', 10057: 'Mana Citrine', 17528: 'Mighty Rage Potion', 3169: 'Limited Invulnerability Potion', 11364: 'Magic Resistance Potion', 7254: 'Nature Protection Potion', 18610: 'Heavy Runecloth Bandage' },
+  // Icons in a raider's window for uses whose own icon the log leaves out or has wrong. The table shows one icon per column.
+  useIcons: { 17530: 'inv_potion_74', 11903: 'inv_potion_73', 27869: 'spell_shadow_sealofkings', 6615: 'inv_potion_04', 24364: 'inv_potion_07', 4941: 'inv_potion_67' },
   // Seen in logs, on purpose not counted as a consumable: weapon oils being applied, toys, class spells, food.
   ignore: [/^Replenish Mana$/, /^Elixir of Minor Force$/, / Oil$/, /Noggenfogger/, /^Well Fed/, /^First Aid$/, / of Zanza$/],
 };

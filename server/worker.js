@@ -5,20 +5,20 @@ import { Q, guildPages } from '../docs/queries.js';
 const WCL = 'https://www.warcraftlogs.com', MINUTE = 60, DAY = 86400;
 // How long an answer is kept, so a link that is sent around is read from WarcraftLogs once. The question about a log itself is kept
 // only shortly: that is how a log that grew, was deleted or was made private is noticed.
-const KEEP = { report: 2 * MINUTE, gear: 3 * DAY, uses: 3 * DAY, details: 3 * DAY, owner: DAY, ranked: DAY, guild: 5 * MINUTE, servers: DAY, pages: DAY, points: 0 };
+const KEEP = { report: 2 * MINUTE, gear: 3 * DAY, uses: 3 * DAY, details: 3 * DAY, owner: DAY, origin: DAY, ranked: DAY, guild: 5 * MINUTE, servers: DAY, pages: DAY, points: 0 };
 
 const int = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max, time = n => typeof n === 'number' && n >= 0 && n < 1e10;
 const CHECK = {
   code: v => typeof v === 'string' && /^[A-Za-z0-9]{16}$/.test(v), fightIDs: v => Array.isArray(v) && v.length <= 2000 && v.every(n => int(n, 1e6)), start: time, end: time,
   filter: v => typeof v === 'string' && v.length < 4000 && /^ability\.id IN \(\d+(, \d+)*\)$/.test(v), id: v => int(v), page: v => int(v, 100),
 };
-const NEEDS = { report: ['code'], gear: ['code', 'fightIDs', 'start', 'end'], uses: ['code', 'fightIDs', 'start', 'end', 'filter'], details: ['code', 'fightIDs'], owner: ['code'], ranked: ['code'], guild: ['id', 'page'], servers: [], pages: [], points: [] };
+const NEEDS = { report: ['code'], gear: ['code', 'fightIDs', 'start', 'end'], uses: ['code', 'fightIDs', 'start', 'end', 'filter'], details: ['code', 'fightIDs'], owner: ['code'], origin: ['code'], ranked: ['code'], guild: ['id', 'page'], servers: [], pages: [], points: [] };
 
 // The name of a question and its cleaned values, or null when it is not one of ours.
 export function known(query, variables) {
   if (typeof query !== 'string') return null;
   let name = Object.keys(Q).find(k => Q[k] === query);
-  if (!name) { const s = query.match(/serverID: (\d{1,7}), limit: 100, page: (\d{1,4})\)/), n = query.split('p').length > 1 && (query.match(/guilds\(/g) || []).length; if (s && n >= 1 && n <= 8 && guildPages(+s[1], +s[2], n) === query) name = 'pages'; }
+  if (!name) { const s = query.match(/serverID: (\d{1,7}), limit: 100, page: (\d{1,4})\)/), n = query.split('p').length > 1 && (query.match(/guilds\(/g) || []).length; if (s && n >= 1 && n <= 8 && [0, 1].some(old => guildPages(+s[1], +s[2], n, old) === query)) name = 'pages'; }
   if (!name) return null;
   const v = {}; for (const k of NEEDS[name]) { if (!CHECK[k](variables?.[k])) return null; v[k] = variables[k]; }
   return { name, v };

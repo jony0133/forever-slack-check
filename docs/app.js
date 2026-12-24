@@ -15,7 +15,7 @@ const SHELL = { head: '<meta charset="utf-8"><meta http-equiv="Content-Security-
 const SAVED = window.SAVED_RAID, WEB = SAVED ? null : window.WEB; // WEB is web.js: the visitor signs in to WarcraftLogs and the browser reads the log
 // R is the raid being drawn. With several logs open, enchants use one of them (GEAR) and consumables all of them together (MIX).
 let RAIDS = [], GEAR = null, MIX = null;
-let R = null, ICONS = { ...UI_ICONS }, list = [], unused = false; const onTrash = new Set(); // groups that show trash instead of bosses
+let R = null, ICONS = { ...UI_ICONS }, list = [], unused = false;
 
 // ---------- enchants ----------
 const keyOf = (i, item) => i === 15 ? (TWO.has(item) ? 'two' : 'one') : i === 16 ? (SHIELD.has(item) ? 'shield' : HELD.has(item) ? 'held' : 'offw') : KEY[i];
@@ -209,14 +209,11 @@ function drawConsumables() {
   const data = new Map(), names = new Map(), single = new Map();
   // The row for one kind of bomb or juju. Kinds this page does not know yet keep the log's name and the general icon.
   const one = (r, id) => { const n = RULES.singles[id]?.[0] || useName(id); RULES.icons[n] ??= RULES.icons[r[0]]; if (!single.has(n)) single.set(n, { of: r, row: [n, [+id], null, { ...r[3], each: 0 }] }); return single.get(n).row; };
-  // Only boss pulls count, except in a group that is switched to trash. `known` has the rows used in either, so switching never adds or removes a column.
-  const known = new Set();
   for (const p of P) for (const u of p.uses) {
+    if (!boss.has(u[1])) continue; // only boss pulls count, not trash
     let r = rowOf(u[0]); if (!r) continue;
-    const g = r !== 'other' && RULES.groups.find(g => g.rows.includes(r)); if (!boss.has(u[1]) && !g?.swap) continue;
     if (r === 'other') r = names.get(u[0]) || names.set(u[0], [useName(u[0]), [u[0]], null]).get(u[0]);
     else if (r[3]?.each) r = one(r, u[0]);
-    known.add(r); if (boss.has(u[1]) === (g && onTrash.has(g.name))) continue;
     if (!data.has(r)) data.set(r, new Map());
     const m = data.get(r); if (!m.has(p.id)) m.set(p.id, { n: 0, pre: 0, hits: 0, sum: 0, kinds: {} });
     const c = m.get(p.id); u[3] ? c.pre++ : c.n++; c.hits += u[4]; c.sum += u[5]; const kind = c.kinds[u[0]] ??= [0, 0]; kind[0]++; kind[1] += u[5]; (kind[2] ??= []).push([u[1], u[5]]);
@@ -280,7 +277,7 @@ function drawConsumables() {
   // One column per consumable: [label, icon key, cell for a raider, wide]
   const misc = r => RULES.misc.includes(r[0]) || [...single.values()].some(x => x.row === r) || names.get(r[1][0]) === r;
   // The misc view lists every misc item, used or not. The normal view has only what was used.
-  const cats = groups.map(g => ({ name: g.name, color: g.color, swap: g.swap, cols: g.rows.flatMap(r => { const own = r[3]?.each ? [...single.values()].filter(x => x.of === r).map(x => x.row) : []; return own.length ? own : [r]; }).filter(r => misc(r) === unused && (unused || known.has(r))).map(r => [r[0], g.name === 'Not sorted yet' ? g.name : r[0], p => use(r, p)]) }));
+  const cats = groups.map(g => ({ name: g.name, color: g.color, cols: g.rows.flatMap(r => { const own = r[3]?.each ? [...single.values()].filter(x => x.of === r).map(x => x.row) : []; return own.length ? own : [r]; }).filter(r => misc(r) === unused && (unused || data.has(r))).map(r => [r[0], g.name === 'Not sorted yet' ? g.name : r[0], p => use(r, p)]) }));
   // Each juju that was up at a boss pull, as its own column
   const jujus = b => { const by = new Map(); for (const p of P) for (const f of pulls(p)) for (const id of upBuffs(p, f)) if (buffRow(id) === b) { const n = one(b, id)[0]; if (!by.has(n)) by.set(n, new Map()); by.get(n).set(p, (by.get(n).get(p) || new Set()).add(f)); }
     return by.size ? [...by].map(([n, m]) => [n, n, p => cov(n, p, m.get(p)?.size || 0, pulls(p).length)]) : [[b[0], b[0], p => none(b[0], p)]]; };
@@ -310,17 +307,9 @@ function drawConsumables() {
   const HEAD2 = { 'Bane pots': Object.values(RULES.slayers) }; // columns with two icons in the header
   const at = $('#consumables .scroll'), pos = at ? [at.scrollLeft, at.scrollTop] : [0, 0];
   $('#consumables').innerHTML = `<div class="bar"><div class="act"><button class="btn" id="unused" role="switch" aria-checked="${unused}"><i></i>Show misc</button><button class="btn" id="about">What the log can’t show</button></div></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b>${c.swap ? swapButton(c.name) : ''}</span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : x[0] === 'Blasted Lands' ? ' bl' : ''}" aria-label="${E(x[0])}"><span>${x[0] === 'Elixirs' ? '<b>Elixirs</b>' : `${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${x[0] === 'Blasted Lands' ? peak(id => uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ')) : HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}`}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  <div class="scroll" tabindex="0" role="region" aria-label="Consumables per player"><table class="bag${unused ? ' few' : ''}"><thead><tr class="cat"><th class="corner" rowspan="2" scope="col">Raider</th>${shown.map(c => `<th scope="colgroup"${c.up ? ' class="up"' : ''} colspan="${c.cols.length}" style="--g:${c.up ? '#ffd100' : c.color}"><span>${c.up ? '' : mini(c.name)}<span><b>${c.up ? upHead(bossPulls()) : E(c.name)}</b></span></span></th>`).join('')}</tr><tr class="cn">${flat.map(({ x, st }) => `<th scope="col" class="${st}${x[0] === 'Elixirs' ? ' ex' : x[0] === 'Blasted Lands' ? ' bl' : ''}" aria-label="${E(x[0])}"><span>${x[0] === 'Elixirs' ? '<b>Elixirs</b>' : `${!unused || RULES.short[x[0]] === "" ? "" : `<b>${E(RULES.short[x[0]] || x[0])}</b>`}${x[0] === 'Blasted Lands' ? peak(id => uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ')) : HEAD2[x[0]] ? `<span class="duo">${HEAD2[x[0]].map(s => uiPic(s).replace('<img ', '<img class="mi" ')).join('')}</span>` : mini(x[1])}`}</span></th>`).join('')}</tr></thead><tbody>${P.map(p => `<tr style="${col(p)}"><th scope="row"><button data-c-p="${+p.id}">${specIcon(p)}<span>${who(p)}</span></button></th>${flat.map(({ x, st }) => `<td class="${st}${x[0] === 'Elixirs' ? ' ex' : ''}">${x[2](p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   if (!flat.length) $('#consumables .scroll').innerHTML = `<div class="blank"><p>Nothing used here.</p></div>`;
   $('#consumables .scroll').scrollTo(...pos);
-}
-const swapButton = n => `<button class="swp" data-swap="${E(n)}" aria-label="${E(n)}: ${onTrash.has(n) ? 'trash, switch to bosses' : 'bosses, switch to trash'}">${onTrash.has(n) ? 'Trash' : 'Bosses'}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5h10M9.5 2.5l3 3-3 3M13.5 10.5h-10M6.5 7.5l-3 3 3 3"/></svg></button>`;
-function swapGroup(n) {
-  onTrash.has(n) ? onTrash.delete(n) : onTrash.add(n); drawConsumables();
-  const b = [...document.querySelectorAll('.swp')].find(x => x.dataset.swap === n); if (!b) return; b.focus({ preventScroll: true });
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  let from = 1; const th = b.closest('th'); for (const c of th.parentNode.cells) { if (c === th) break; if (!c.matches('.corner')) from += c.colSpan; }
-  for (const tr of b.closest('table').tBodies[0].rows) for (let i = from; i < from + th.colSpan; i++) tr.cells[i].firstElementChild?.animate([{ opacity: .15 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
 }
 let hotTh = null;
 function lightColumns(th) {
@@ -335,19 +324,18 @@ function lightColumns(th) {
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') lightColumns(e.target.closest?.('.bag thead th:not(.corner)') || null); });
 document.documentElement.addEventListener('pointerleave', () => lightColumns(null));
 function openAbout() {
-  open($('#pop'), win('<div><h2>What the log can’t show</h2></div>', '', `<div class="db quest"><ul><li>Trash is not counted, except for Blasted Lands items, since they last into the bosses. Engi and Combat pots can be switched to show trash instead.</li><li>Mana potions, runes and other things used between fights are not in the log. They only show if they leave a buff that is still up when the next fight starts.</li></ul></div>`));
+  open($('#pop'), win('<div><h2>What the log can’t show</h2></div>', '', `<div class="db quest"><ul><li>Trash is not counted, except for Blasted Lands items, since they last into the bosses.</li><li>Mana potions, runes and other things used between fights are not in the log. They only show if they leave a buff that is still up when the next fight starts.</li></ul></div>`));
 }
 const uiPic = x => `<img src="${UI_ICONS[x[1]] || ''}" alt="${E(x[0])}">`, flaskPic = id => uiPic(RULES.flasks[id]);
 const abIcon = (id, k) => RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : /^inv_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
 function openUses(p) {
-  const by = new Map(), bosses = new Set(R.fights.filter(isBoss).map(f => f[0]));
-  for (const u of p.uses) { if (!rowOf(u[0])) continue; if (!by.has(u[1])) by.set(u[1], []); by.get(u[1]).push(u); }
+  const by = new Map(), bosses = new Set(R.fights.filter(isBoss).map(f => f[0])); // trash is left out
+  for (const u of p.uses) { if (!bosses.has(u[1]) || !rowOf(u[0])) continue; if (!by.has(u[1])) by.set(u[1], []); by.get(u[1]).push(u); }
   const up = {}, n = Object.keys(p.pull).length; for (const f in p.pull) for (const id of new Set([...upBuffs(p, f), ...(p.quiet || []).filter(x => x[1] === +f).map(x => x[0])])) if (buffRow(id) || RULES.blasted[id]) up[id] = (up[id] || 0) + 1;
   const amount = (id, sum) => { const o = rowOf(id)?.[3] || {}; return !sum || /Rage/.test(useName(id)) ? '' : ` <i class="dim">${num(sum)}${o.hits && !o.tick ? ' damage' : o.sum ? ' absorbed' : ''}</i>`; };
   const line = (t, id, sum, cls = '') => `<p><span class="t${cls}">${t}</span>${abIcon(id, rowOf(id)?.[0])}<span>${E(useName(id))}${amount(id, sum)}</span></p>`;
   const lines = f => (by.get(f) || []).sort((a, b) => (b[3] - a[3]) || a[2] - b[2]).map(u => line(u[3] ? 'before' : clock(u[2]), u[0], u[5], u[3] ? ' pr' : '')).join('');
   const none = '<p class="dim">Nothing seen here.</p>';
-  const trash = [...by.keys()].filter(f => !bosses.has(f)).sort((a, b) => a - b).map(f => `<div class="fl"><h3>${E(R.fights.find(x => x[0] === f)?.[2] || 'Unknown fight')}</h3>${lines(f)}</div>`).join('');
   // A boss with more than one pull shows the totals, and each pull when it is opened.
   const kinds = new Map(); for (const f of R.fights) if (isBoss(f) && (f[0] in p.pull || by.has(f[0]))) (kinds.get(f[1]) || kinds.set(f[1], []).get(f[1])).push(f);
   const onBoss = [...kinds.values()].filter(l => l.some(f => by.has(f[0]))).map(l => {
@@ -355,10 +343,10 @@ function openUses(p) {
     const sum = new Map(); for (const f of l) for (const u of by.get(f[0]) || []) { const x = sum.get(u[0]) || sum.set(u[0], [0, 0]).get(u[0]); x[0]++; x[1] += u[5]; }
     const all = R.fights.filter(x => x[1] === l[0][1]);
     return `<details class="fl"><summary><h3>${E(l[0][2])}</h3><span>${l.length} pulls<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5"/></svg></span></summary>${l.map(f => `<div class="pu"><h4>Pull ${all.indexOf(f) + 1}${f[3] ? '' : ' (wipe)'}</h4>${lines(f[0]) || none}</div>`).join('')}</details><div class="fl sum">${[...sum].sort((a, b) => b[1][0] - a[1][0]).map(([id, [n, x]]) => line(n + '×', id, x)).join('')}</div>`;
-  }).join('');
+  }), half = Math.ceil(onBoss.length / 2); // two fixed columns, so opening a boss never moves one to the other side
   open($('#side'), win(`<div>${who(p)}</div>`, specIcon(p), `<div class="db uses">
   ${Object.keys(up).length ? `<h3>${upHead(n)}</h3><div class="buffs">${Object.entries(up).sort((a, b) => b[1] - a[1]).map(([id, k]) => `<p>${pic(abIcon(id, buffRow(id)?.[0]).replace('class="mi" ', ''), '', '', noCount(id) && k < n ? '' : `<span class="ct${k === n ? ' full' : ''}">${k}</span>`)}<span>${E(buffName(id))}</span></p>`).join('')}</div>` : ''}
-  <div class="fs"><section><h3 class="sc">Bosses</h3>${onBoss || none}</section><section><h3 class="sc">Trash</h3>${trash || none}</section></div></div>`, `style="${col(p)}"`));
+  <div class="fs"><section>${onBoss.slice(0, half).join('') || none}</section><section>${onBoss.slice(half).join('')}</section></div></div>`, `style="${col(p)}"`));
 }
 
 // ---------- panels ----------
@@ -457,7 +445,6 @@ document.addEventListener('click', async e => {
   else if (t.dataset.cP) openUses(player(t.dataset.cP));
   else if (t.dataset.only !== undefined) { const on = !!t.dataset.only; if (on === onlyWarn) return; onlyWarn = on; drawEnchants(); $(`#enchants [data-only="${on ? 1 : ''}"]`).focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('#enchants .thumb').animate([{ transform: `translateX(${on ? 100 : 0}%)` }, { transform: `translateX(${on ? 0 : 100}%)` }], { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }); for (const r of document.querySelectorAll('#enchants .pl')) r.animate?.([{ opacity: .3 }, { opacity: 1 }], { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 220, easing: 'ease-out' }); }
   else if (t.dataset.gear) { GEAR = R = RAIDS[t.dataset.gear]; drawEnchants(); fade('#enchants .scroll'); }
-  else if (t.dataset.swap) swapGroup(t.dataset.swap);
   else if (t.id === 'unused') { unused = !unused; drawConsumables(); fade('#consumables .scroll'); const b = $('#unused'); b.focus({ preventScroll: true }); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) b.classList.add(unused ? 'go-on' : 'go-off'); }
   else if (t.id === 'add' || t.dataset.add) openAdd();
   else if (t.id === 'save') saveFile(t);

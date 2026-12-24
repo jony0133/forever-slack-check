@@ -421,15 +421,10 @@ body.b3:not(.start) #app>.win{flex:0 1 auto}.b3 .dock{display:block;height:auto;
 .b3.exb #enchants{padding-top:14px}
 /* two stones or oils: room for the last number beside the edge */
 .b3 .bag td:last-child .cell.duo{padding-inline:4px 6px}
-/* Bosses or trash, in the heading of a group. The whole heading is the button. */
-.b3 .cat th:has(.swp)>span>span{display:grid;justify-items:center;gap:3px}.b3 .cat th:has(.swp) b{line-height:15px}
-.b3 .cat .swp{display:inline-flex;align-items:center;gap:4px;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;color:#a3aaaf;font:500 12px/13px var(--ui);text-shadow:none;cursor:pointer;transition:color .18s}
-.b3 .cat .swp::after{content:"";position:absolute;inset:0;border-radius:6px 6px 0 0}.b3 .cat .swp svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
-@media(hover:hover){.b3 .cat .swp:hover{color:#f1f3f4}}.b3 .cat .swp:focus-visible{outline:0}.b3 .cat .swp:focus-visible::after{outline:2px solid #fff;outline-offset:-3px}
-/* What one raider used: bosses to the left, trash to the right, under each other on a phone */
-.b3 .uses .fs{columns:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}.b3 .uses .sc{margin:0 0 12px}
+/* What one raider used, per boss, in two columns, or one on a phone */
+.b3 .uses .fs{columns:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}
 .b3 .uses .fl h3{font-size:15px;color:#b9bfc3}
-@media(max-width:640px){.b3 .uses .fs{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(max-width:640px){.b3 .uses .fs{grid-template-columns:minmax(0,1fr)}}
 /* A boss with several pulls: closed it shows the totals, open each pull */
 .b3 .fl summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px;border-bottom:1px solid var(--edge);list-style:none;cursor:pointer}.b3 .fl summary::-webkit-details-marker{display:none}
 .b3 .fl summary h3{margin:0;padding:0 0 4px;border:0;transition:color .18s}.b3 .fl summary>span{display:inline-flex;align-items:center;gap:5px;padding-bottom:4px;color:#959ca1;font-size:13px;white-space:nowrap;transition:color .18s}

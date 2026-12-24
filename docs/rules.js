@@ -84,10 +84,9 @@ window.RULES = {
   shoulder: 'Only resistance enchants are confirmed for shoulders, so an empty slot is not a warning.',
 
   // Consumables. Every row matches by spell id or by exact name. Row: [label, ids, name pattern, options]
-  // swap = the group's heading switches between what was used on bosses and on trash.
   // hits = show average targets hit, sum = show the amount absorbed.
   groups: [
-    { name: 'Engi', color: '#e0935c', swap: 1, rows: [
+    { name: 'Engi', color: '#e0935c', rows: [
       ['Goblin Sapper Charge', [13241], null, { hits: 1 }],
       ['Dense Dynamite', [23063], null, { hits: 1 }],
       ['Thorium Grenade', [19769, 1266929], null, { hits: 1 }],
@@ -100,7 +99,7 @@ window.RULES = {
       ['Prot pots', [17546, 7254, 17549, 17543, 7233, 17548, 7242, 17544, 7239, 17545, 7245], null, { sum: 1 }],
       ['Magic Resistance', [11364], null],
     ] },
-    { name: 'Combat pots', color: '#e58080', swap: 1, rows: [
+    { name: 'Combat pots', color: '#e58080', rows: [
       ['Frenzy Potion', [1251940], /Frenzy Potion$/], ['Spellblasting Potion', [1251932, 1251931], /Spellblasting Potion$/],
       ['Mighty Rage Potion', [17528], /^(Mighty |Great )?Rage( Potion)?$/],
       ['Bane pots', [11406, 1252559], /^Potion of .*(Slaying|Purging)$/, { side: 1 }],

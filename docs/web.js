@@ -71,7 +71,7 @@ async function keep(raid, room) {
   if (room && !put(L, kept)) { delete kept[r.code]; put(L, kept); throw Error('full'); }
   while (!put(L, kept)) { const o = Object.keys(kept).filter(c => c !== r.code).sort((a, b) => kept[a].at - kept[b].at)[0]; if (!o) break; delete kept[o]; }
 }
-const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', guild: r.guild, old: !r.players[0].quiet && can(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
+const row = ({ r }) => { const b = r.fights.filter(f => f[1] > 0), last = r.fights.at(-1); return { code: r.code, zone: r.zone, date: r.date, players: r.players.length, kills: new Set(b.filter(f => f[3] > 0).map(f => f[1])).size, bosses: [...new Set(b.map(f => f[1]))], names: r.players.map(p => p.name), by: r.by || '', guild: r.guild, old: !(r.how >= 2) && can(), done: Date.now() - (r.date + last[4] + last[5]) > 6 * 3600e3 }; };
 
 // The names of all guilds, for the search. They are kept in this browser for a day; what is typed is never sent anywhere.
 let guilds = null;

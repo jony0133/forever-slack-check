@@ -137,6 +137,6 @@ export async function readLog(ask, code, say, stopped) {
   const list = Object.values(P).filter(p => Object.keys(p.pull).length || p.uses.length);
   if (!list.length) throw fail('This log has no raiders in it.');
   if (typeof window === 'undefined') ask(Q.points).then(x => x.rateLimitData).catch(() => null).then(l => console.log(`${code}: ${list.length} raiders, ${bosses.length} boss pulls, ${calls} requests${l ? `, ${Math.round(l.pointsSpentThisHour)} of ${l.limitPerHour} points used this hour` : ''}`));
-  return { v: 1, code, date: rep.startTime, zone: rep.zone?.name || rep.title || 'Raid', fights: fights.map(f => [f.id, f.boss, f.name, f.boss > 0 ? +!!f.kill : -1, f.start_time, f.end_time - f.start_time]), players: list, ab, items, ench, icons: await icons,
+  return { v: 1, how: 2, code, date: rep.startTime, zone: rep.zone?.name || rep.title || 'Raid', fights: fights.map(f => [f.id, f.boss, f.name, f.boss > 0 ? +!!f.kill : -1, f.start_time, f.end_time - f.start_time]), players: list, ab, items, ench, icons: await icons,
     ids: Object.fromEntries((rep.rankedCharacters || []).filter(c => c?.name).map(c => [c.name.toLowerCase(), c.id])) };
 }

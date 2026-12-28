@@ -130,5 +130,24 @@ export async function reader(code, get, S) {
       for (const x of got) p.quiet.push([+b, x.f]);
     }
   }
+
+  // Flask of Natural Precision is never in the buff list of a pull, but it gives 30 stamina, like the other Natural flasks (those are listed).
+  // So the raider's stamina shows it: a pull counts when stamina is 30 higher than on another pull in the same gear with the same buffs,
+  // or the same as on a pull where the flask is known to be up. It lasts 2 hours and stays through death.
+  const NATURAL = 1293742, RUM = { 25804: 15, 25722: 10, 25037: 5, 20875: 10 };
+  for (const p of Object.values(P)) {
+    const l = combat.filter(e => e.sourceID === p.id && p.pull[e.fight]).sort((a, b) => a.timestamp - b.timestamp).map(e => {
+      const on = e.auras.map(a => a.ability), k = on.includes(20217) || on.includes(25898) ? 1.1 : 1, rum = on.map(x => RUM[x] || 0).reduce((a, b) => a + b, 0);
+      return { f: e.fight, t: e.timestamp, n: e.stamina / k - rum, flask: on.some(x => FLASK.has(x)), key: JSON.stringify([e.gear.map(g => [g.id, g.permanentEnchant || 0]), e.auras.filter(a => /Fortitude|of the Wild|Well Fed$|Blood Pact|Stamina|Zanza|Lung Juice/.test(a.name || '')).map(a => a.ability).sort()]) };
+    }), near = (a, b) => Math.abs(a - b) < 1.2, free = l.filter(x => !x.flask), known = (p.flask || []).filter(x => x[0] === NATURAL);
+    let high = free.filter(x => l.some(y => y.key === x.key && near(x.n - y.n, 30))).map(x => x.n);
+    high = high.filter(n => high.filter(m => near(m, n)).length > 1); // one pull alone can be something else
+    // The last pull while it was known to be up
+    for (const [, from, to] of known) { const x = free.findLast(x => x.t > from && x.t < to); if (x) high.push(x.n); }
+    const low = x => high.some(n => near(n - 30, x.n)), up = free.filter(x => high.some(n => near(n, x.n)) && !low(x)), got = new Set(up);
+    for (let i = 1; i < up.length; i++) { const mid = l.slice(l.indexOf(up[i - 1]) + 1, l.indexOf(up[i])); if (up[i].t - up[i - 1].t < 7200000 && !mid.some(x => x.flask || low(x))) mid.forEach(x => got.add(x)); }
+    for (const x of l) if (got.has(x)) p.quiet.push([NATURAL, x.f]);
+    for (const x of known) for (const y of l) if (low(y) && y.t > x[1] && y.t < x[2]) x[1] = y.t + 1; // it was used later than it could have been
+  }
   return { P, ab, items, ench, fights, bosses };
 }

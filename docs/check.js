@@ -30,6 +30,7 @@ export function clean(r) {
     const out = { v: 1, code: r.code, date: num(r.date, 0, 8e15), zone: text(r.zone), fights, players: list(r.players, MAX.players, p => player(p, at)),
       ab: byId(r.ab, a => [text(a[0]), picture(a[1])]), items: byId(r.items, i => [text(i[0]), num(+i[1] || 0), num(+i[2] || 0), picture(i[3])]), ench: byId(r.ench, e => text(e)) };
     if (!out.players.length || !fights.length) throw Error('empty');
+    if (r.how) out.how = id(r.how); // a log read before flasks were found by stamina has no `how`, and is read again when it is opened
     if (r.by) out.by = text(r.by, 40);
     // The guild it was uploaded for: [name, A or H]. 0 means there is none, nothing that it was not asked yet.
     if (r.guild === 0) out.guild = 0; else if (Array.isArray(r.guild) && text(r.guild[0], 40)) out.guild = [text(r.guild[0], 40), /^[AH]$/.test(r.guild[1]) ? r.guild[1] : ''];

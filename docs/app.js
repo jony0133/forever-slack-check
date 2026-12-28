@@ -179,6 +179,7 @@ const upBuffs = (p, f) => {
 };
 const findUpBuffs = (p, f) => {
   const s = new Set([...(p.pull[f][3] || []), ...(p.pull[f][4] || [])]), t = R.fights.find(x => x[0] == f)?.[4];
+  const seen = (p.quiet || []).find(x => x[1] === +f && RULES.flasks[x[0]]); if (![...s].some(id => RULES.flasks[id]) && seen) s.add(seen[0]); // by the raider's stamina
   if (p.flask && ![...s].some(id => RULES.flasks[id])) { const k = p.flask.find(k => t >= k[1] && t <= k[2]); if (k) s.add(k[0]); }
   return s;
 };

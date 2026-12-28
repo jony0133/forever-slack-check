@@ -21,6 +21,8 @@ const caster = {
   legs: [[2544], [8492]], feet: [[8492, 8737], [929, 851]],
   two: [[7662], [8211]], one: [[2504, 8217], [2568]], held: [[7661, 7659], [7660]], shield: [[7663, 1890], [1886]],
 };
+// The best chest enchant for a mage is 10 Intellect. The armor kit with spell power and All Stats +4 are also fine.
+const mage = { ...caster, chest: [[1893], [8492, 1891]] };
 const healer = {
   head: [[2544], []], neck: [[8219], []], back: [[1888], [2621, 1889, 2622]],
   chest: [[1891, 1893], [8492]], wrist: [[2566], [2565]], hands: [[931, 2617], [8492, 7646]],
@@ -51,11 +53,11 @@ const hunter = mix(agility, { hands: [[8206, 931], [2564]], two: [[2646], [1900]
 const feral = mix(agility, { neck: [[904], [856, 925]], chest: [[1891], [8491, 8719, 8490, 1892]], wrist: [[7656], [1885, 8214, 1886]], hands: [[8206], [2564, 2563, 8207, 931, 8719, 8490]], legs: [[1508, 2543], [1506, 8491, 8490, 8719]], head: [[1508, 2543], [1506, 1503]], feet: [[1887, 8737], [8491, 8490, 8719]], two: [[1900], [1896, 2646, 8721]], one: [[1900], [2564, 8721]], held: [[], [7661, 7659, 7660]] });
 
 window.RULES = {
-  updated: '2026-12-22',
+  updated: '2026-12-27',
   spec: {
-    'Mage-Arcane': mix(caster, { hands: [[8492, 931, 7647], []] }),
-    'Mage-Fire': mix(caster, { hands: [[8492, 931, 2616], []] }),
-    'Mage-Frost': mix(caster, { hands: [[8492, 931, 2615], []] }),
+    'Mage-Arcane': mix(mage, { hands: [[8492, 931, 7647], []] }),
+    'Mage-Fire': mix(mage, { hands: [[8492, 931, 2616], []] }),
+    'Mage-Frost': mix(mage, { hands: [[8492, 931, 2615], []] }),
     'Warlock-Affliction': mix(caster, { hands: [[8492, 931, 2614], []] }),
     'Warlock-Demonology': mix(caster, { hands: [[8492, 931, 2614], []] }),
     'Warlock-Destruction': mix(caster, { hands: [[8492, 931, 2614, 2616], []] }),
@@ -151,9 +153,8 @@ window.RULES = {
     1293740: ['Flask of Natural Accuracy (hit)', 'inv_potionc_5'], 1293741: ['Flask of Natural Aggression (crit)', 'inv_potionc_1'],
     1293742: ['Flask of Natural Precision (dodge and parry)', 'inv_potionc_3'], 1293743: ['Flask of Natural Swiftness (haste)', 'inv_potionc_4'],
   },
-  // Icons in the AP column. Firewater (+35) and Juju Might (+40) are attack power and replace each other, so they are
-  // shown before Juju Power (+30 Strength), which can be up together with either.
-  ap: [[17038, 'Winterfall Firewater', 'inv_potion_92'], [16329, 'Juju Might', 'inv_misc_monsterscales_07'], [16323, 'Juju Power', 'inv_misc_monsterscales_11']],
+  // Icons in the AP column. Firewater (+35) and Juju Might (+40) are attack power and replace each other.
+  ap: [[17038, 'Winterfall Firewater', 'inv_potion_92'], [16329, 'Juju Might', 'inv_misc_monsterscales_07']],
   // Blasted Lands items, by the buff id in the log: [name, icon]. They have a section of their own that counts uses.
   // At most 3 per raid, 2 of them the same: each is unique and lasts an hour, with an hour of cooldown on the item, and drops on death.
   blasted: {
@@ -163,7 +164,7 @@ window.RULES = {
   blastedRow: [10667, 10669, 10668, 10692, 10693], // every item has its own spot, in this order
   // Elixirs by buff id: [name, icon]. They share one column. One that is not here shows the icon from the log.
   elixirs: {
-    17538: ['Elixir of the Mongoose', 'inv_potion_32'], 11405: ['Elixir of Greater Strength', 'inv_potion_59'],
+    17538: ['Elixir of the Mongoose', 'inv_potion_32'], 11405: ['Elixir of Greater Strength', 'inv_potion_59'], 16323: ['Juju Power', 'inv_misc_monsterscales_11'],
     11474: ['Elixir of Shadow Power', 'inv_potion_48'], 26276: ['Elixir of Greater Firepower', 'inv_potion_62'], 7844: ['Elixir of Fire Power', 'inv_potion_55'],
     21920: ['Elixir of Frost Power', 'inv_potion_76'], 1310077: ['Elixir of Holy Power', 'inv_potion_62'],
     17539: ['Greater Arcane Elixir', 'inv_potion_109'], 11390: ['Arcane Elixir', 'inv_potion_30'],
@@ -175,6 +176,8 @@ window.RULES = {
     11334: ['Elixir of Greater Agility', 'inv_potion_94'], 11348: ['Elixir of Greater Defense', 'inv_potion_66'], 11396: ['Elixir of Greater Intellect', 'inv_potion_10'],
     24361: ["Major Troll's Blood Elixir", 'inv_potion_82'], 3223: ["Troll's Blood Elixir", 'inv_potion_80'], 11371: ['Gift of Arthas', 'inv_potion_28'],
   },
+  // These share one spot among the elixirs, also when a raider used both: Juju Power and Elixir of Greater Strength.
+  sameSpot: { 11405: 16323 },
   // Slaying potions: shown side by side in one column. Another one (Elemental Purging) is added only when used.
   slayers: { 11406: ['Potion of Demon Slaying', 'inv_potion_27'], 1252559: ['Potion of Beast Slaying', 'inv_alchemy_80_potion02yellow'] },
   // Protection potions, by the buff id in the log: [name, icon]. They share the "Prot pots" column.
@@ -217,10 +220,10 @@ window.RULES = {
   // Long buffs, read at every boss pull. First match wins.
   buffs: [
     ['Flask', [17626, 17627, 17628, 17629, 1293740, 1293741, 1293742, 1293743], /^Flask of (?!Petrification)/],
-    ['Attack power', [17038, 16329, 16323], /Firewater$/],
+    ['Attack power', [17038, 16329], /Firewater$/],
     // Juju that gives no attack power. The column only shows when someone had one.
-    ['Other Juju', [16321, 16322, 16325, 16326, 16327], /^Juju /, { each: 1 }],
-    ['Elixirs', [3223, 7844, 11405, 11371, 11474, 17539, 21920, 26276, 11390, 1310077, 3593, 11334, 11348, 11396, 24361], /^(?!Nogg).*Elixir/],
+    ['Other Juju', [16321, 16322, 16325, 16326, 16327], /^Juju (?!Power)/, { each: 1 }],
+    ['Elixirs', [16323, 3223, 7844, 11405, 11371, 11474, 17539, 21920, 26276, 11390, 1310077, 3593, 11334, 11348, 11396, 24361], /^(?!Nogg).*Elixir/],
     ['Stam', [25804, 25722, 25037, 20875], null],
   ],
   // Columns behind "Show misc". Everything else, and only that, is in the normal view.

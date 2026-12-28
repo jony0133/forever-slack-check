@@ -219,8 +219,7 @@ function drawConsumables() {
   // The row for one kind of bomb or juju. Kinds this page does not know yet keep the log's name and the general icon.
   const one = (r, id) => { const n = RULES.singles[id]?.[0] || useName(id); RULES.icons[n] ??= RULES.icons[r[0]]; if (!single.has(n)) single.set(n, { of: r, row: [n, [+id], null, { ...r[3], each: 0 }] }); return single.get(n).row; };
   for (const p of P) for (const u of p.uses) {
-    if (!boss.has(u[1])) continue; // only boss pulls count, not trash
-    let r = rowOf(u[0]); if (!r) continue;
+    let r = rowOf(u[0]); if (!r || !boss.has(u[1]) && !r[3]?.side) continue; // only boss pulls count, not trash. Slaying potions are for trash too
     if (r === 'other') r = names.get(u[0]) || names.set(u[0], [useName(u[0]), [u[0]], null]).get(u[0]);
     else if (r[3]?.each) r = one(r, u[0]);
     if (!data.has(r)) data.set(r, new Map());
@@ -255,9 +254,10 @@ function drawConsumables() {
     return `<span class="cell" data-tip="${tipOf(pots ? (pots.length > 1 ? 'Protection pots' : useName(pots[0][0])) : r[0], p, l)}">${pic(pots ? uiPic(RULES.prots[pots[0][0]]) : own && ICONS[own] ? icon(own) : art(k), '', '', `<span class="ct">${c.n + c.pre}</span>`)}</span>`; };
   const flask = (p, n, of) => { const l = flasksOf(p); return !l.length ? cov('Flask', p, n, of) : `<span class="cell" data-tip="${tipOf(l.length > 1 ? 'Flasks' : buffName(l[0][0]), p, l.map(([id, k]) => `${l.length > 1 ? E(buffName(id)) + ': active' : 'Active'} on ${k} of ${of} boss pulls`))}">${pic(flaskPic(l[0][0]), '', '', upOn(n, of))}</span>`; };
   // The same elixir sits in the same spot for every raider. Elixirs nobody combines may share a spot, so the row is no longer than the raider with the most elixirs needs.
+  const spotOf = id => String(RULES.sameSpot[id] || id);
   let spotMap; const elixirSpots = () => {
     if (spotMap) return spotMap;
-    const sets = P.map(p => new Set(pulls(p).flatMap(f => [...upBuffs(p, f)].filter(id => buffRow(id)?.[0] === 'Elixirs').map(String)))), uses = {};
+    const sets = P.map(p => new Set(pulls(p).flatMap(f => [...upBuffs(p, f)].filter(id => buffRow(id)?.[0] === 'Elixirs').map(spotOf)))), uses = {};
     for (const q of sets) for (const id of q) uses[id] = (uses[id] || 0) + 1;
     const ids = Object.keys(uses).sort((a, b) => uses[b] - uses[a] || a - b), clash = new Map(ids.map(a => [a, ids.filter(b => b !== a && sets.some(q => q.has(a) && q.has(b)))]));
     for (let size = Math.max(0, ...sets.map(q => q.size)); ; size++) {
@@ -274,10 +274,11 @@ function drawConsumables() {
     const l = Object.entries(c).sort((x, y) => y[1] - x[1]); if (!l.length && (b[0] !== 'Elixirs' || !of)) return cov(b[0], p, n, of);
     if (b[0] === 'Elixirs') {
       // Every elixir is shown, each in its fixed spot. One the log never lists at a pull is only seen when it starts or ends in a fight, so it gets no number.
-      const at = elixirSpots(), row = Array(Math.max(...at.values()) + 1).fill(null); for (const id of Object.keys(c)) row[at.get(id)] = id;
+      const at = elixirSpots(), row = Array(Math.max(...at.values()) + 1).fill(null); for (const [id] of l) (row[at.get(spotOf(id))] ??= []).push(id); // the one used most comes first
       const spots = row, top = spots.filter(Boolean); // an empty spot is a dot
       const img = id => RULES.elixirs[id] ? uiPic(RULES.elixirs[id]) : ICONS[R.ab[id]?.[1]] ? icon(R.ab[id][1]) : art(b[0]);
-      return `<span class="cell duo row">${top.length ? '' : '<span class="sr">not seen</span>'}${spots.map(id => id ? pic(img(id), '', '', noCount(id) && c[id] < of ? '' : upOn(c[id], of), tipOf(buffName(id), p, [noCount(id) && c[id] < of ? 'Used, but the log can’t show on how many pulls' : `${c[id]} of ${of} boss pulls`])) : '<span class="ib gap"></span>').join('')}</span>`;
+      return `<span class="cell duo row">${top.length ? '' : '<span class="sr">not seen</span>'}${spots.map(ids => { if (!ids) return '<span class="ib gap"></span>'; const [id] = ids, unknown = id => noCount(id) && c[id] < of, k = pulls(p).filter(f => ids.some(x => upBuffs(p, f).has(+x))).length;
+        return pic(img(id), '', '', ids.every(unknown) ? '' : upOn(k, of), tipOf(ids.map(buffName).join(' / '), p, ids.map(x => (ids.length > 1 ? E(buffName(x)) + ': ' : '') + (unknown(x) ? 'Used, but the log can’t show on how many pulls' : `${c[x]} of ${of} boss pulls`)))); }).join('')}</span>`;
     }
     const ct = upOn(n, of), ap = b[0] === 'Attack power' && RULES.ap.find(a => c[a[0]] || (a[0] === 17038 && l.some(([id]) => /Firewater$/.test(buffName(id)))));
     return `<span class="cell" data-tip="${tipOf(b[0], p, l.map(([id, k]) => `${E(buffName(id))}: ${k} of ${of} boss pulls`))}">${pic(ap ? uiPic([ap[1], ap[2]]) : art(b[0]), '', '', ct)}</span>`;
@@ -334,7 +335,8 @@ document.documentElement.addEventListener('pointerleave', () => lightColumns(nul
 const uiPic = x => `<img src="${UI_ICONS[x[1]] || ''}" alt="${E(x[0])}">`, flaskPic = id => uiPic(RULES.flasks[id]);
 const abIcon = (id, k) => RULES.useIcons[id] ? uiPic([useName(id), RULES.useIcons[id]]).replace('<img ', '<img class="mi" ') : RULES.blasted[id] ? uiPic(RULES.blasted[id]).replace('<img ', '<img class="mi" ') : RULES.singles[id] ? uiPic(RULES.singles[id]).replace('<img ', '<img class="mi" ') : RULES.prots[id] ? uiPic(RULES.prots[id]).replace('<img ', '<img class="mi" ') : RULES.flasks[id] ? flaskPic(id).replace('<img ', '<img class="mi" ') : RULES.elixirs[id] ? uiPic(RULES.elixirs[id]).replace('<img ', '<img class="mi" ') : /^(inv|trade_alchemy)_/.test(R.ab[id]?.[1]) && /^[A-Za-z0-9+/=]+$/.test(ICONS[R.ab[id][1]] || '') ? `<img class="mi" src="data:image/jpeg;base64,${ICONS[R.ab[id][1]]}" alt="">` : mini(k);
 function openUses(p) {
-  const by = new Map(), bosses = new Set(R.fights.filter(isBoss).map(f => f[0])); // trash is left out
+  const by = new Map(), bosses = new Set(R.fights.filter(isBoss).map(f => f[0])); // trash is left out, except for slaying potions
+  const trash = new Map(); for (const u of p.uses) if (!bosses.has(u[1]) && rowOf(u[0])?.[3]?.side) trash.set(u[0], (trash.get(u[0]) || 0) + 1);
   for (const u of p.uses) { if (!bosses.has(u[1]) || !rowOf(u[0])) continue; if (!by.has(u[1])) by.set(u[1], []); by.get(u[1]).push(u); }
   const up = {}, n = Object.keys(p.pull).length; for (const f in p.pull) for (const id of new Set([...upBuffs(p, f), ...(p.quiet || []).filter(x => x[1] === +f).map(x => x[0])])) if (buffRow(id) || RULES.blasted[id]) up[id] = (up[id] || 0) + 1;
   const amount = (id, sum) => { const o = rowOf(id)?.[3] || {}; return !sum || /Rage/.test(useName(id)) ? '' : ` <i class="dim">${num(sum)}${o.hits && !o.tick ? ' damage' : o.sum ? ' absorbed' : ''}</i>`; };
@@ -351,7 +353,7 @@ function openUses(p) {
   }), half = Math.ceil(onBoss.length / 2); // two fixed columns, so opening a boss never moves one to the other side
   open($('#side'), win(`<div>${who(p)}</div>`, specIcon(p), `<div class="db uses">
   ${Object.keys(up).length ? `<h3>${upHead(n)}</h3><div class="buffs">${Object.entries(up).sort((a, b) => b[1] - a[1]).map(([id, k]) => `<p>${pic(abIcon(id, buffRow(id)?.[0]).replace('class="mi" ', ''), '', '', noCount(id) && k < n ? '' : `<span class="ct${k === n ? ' full' : ''}">${k}</span>`)}<span>${E(buffName(id))}</span></p>`).join('')}</div>` : ''}
-  <div class="fs"><section>${onBoss.slice(0, half).join('') || none}</section><section>${onBoss.slice(half).join('')}</section></div></div>`, `style="${col(p)}"`));
+  <div class="fs"><section>${onBoss.slice(0, half).join('') || none}</section><section>${onBoss.slice(half).join('')}${trash.size ? `<div class="fl"><h3>Trash</h3>${[...trash].map(([id, n]) => line(n + '×', id, 0)).join('')}</div>` : ''}</section></div></div>`, `style="${col(p)}"`));
 }
 
 // ---------- panels ----------

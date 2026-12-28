@@ -286,7 +286,7 @@ window.RULES = {
     "Anti-Venom": 'inv_drink_14',
     "Magic Dust": 'inv_misc_dust_02',
     "Flask of Petrification": 'inv_potion_26',
-    "Flask": 'inv_potion_97',
+    "Flask": 'inv_potionc_1',
     "Attack power": 'inv_misc_monsterscales_07',
     "Other Juju": 'inv_misc_monsterscales_15',
     "Blasted Lands": 'inv_stone_15',
